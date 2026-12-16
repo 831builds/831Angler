@@ -230,17 +230,20 @@
     return "3–4 oz Snare";
   }
 
-  function evaluatePillarPointJetties(waveFt, periodSec, swellDirDeg = 295, windKt = 8) {
+  function evaluatePillarPointJetties(waveFt, periodSec, swellDirDeg = 295, windKt = 8, activeAlerts = []) {
     const normDir = ((swellDirDeg % 360) + 360) % 360;
     const southShelter = normDir >= 170 && normDir <= 250 ? 0.85 : normDir >= 251 && normDir <= 279 ? 0.66 : 0.48;
     const periodWrapMult = periodSec >= 17 ? 1.35 : periodSec >= 15 ? 1.20 : periodSec >= 13 ? 1.08 : 1.0;
     const southEffFt = +(waveFt * southShelter * periodWrapMult).toFixed(1);
+    const severeAlert = (activeAlerts || []).find((a) => a.isHighSeverity && /(surf|gale|storm)/i.test(a.event));
 
     let south;
-    if (waveFt >= 10.0 || southEffFt >= 6.0 || (waveFt >= 8.0 && periodSec >= 15) || windKt >= 22) {
+    if (severeAlert || waveFt >= 10.0 || southEffFt >= 6.0 || (waveFt >= 8.0 && periodSec >= 15) || windKt >= 22) {
       south = {
         badge: "NO-GO", status: "NO_GO", snareWeight: "Stay Off Rocks", effectiveSwellFt: southEffFt,
-        note: `Big ${waveFt}ft @ ${periodSec}s swell wrapping into harbor (~${southEffFt}ft eff.) — dangerous surge & sneaker waves.`
+        note: severeAlert
+          ? `NWS ${severeAlert.event} active — dangerous harbor surge & sneaker waves on rocks.`
+          : `Big ${waveFt}ft @ ${periodSec}s swell wrapping into harbor (~${southEffFt}ft eff.) — dangerous surge & sneaker waves.`
       };
     } else if (waveFt >= 6.5 || southEffFt >= 3.8 || (waveFt >= 5.5 && periodSec >= 15) || windKt >= 15) {
       south = {
@@ -456,10 +459,46 @@
       return byDay;
     }
 
+    function isMarineAlertEvent(ev) {
+      const e = String(ev || "").toLowerCase();
+      return ["surf","beach","sneaker","rip current","coastal flood","small craft","gale","storm warning","hazardous seas","wind","tsunami","marine","dense fog"].some((k) => e.includes(k));
+    }
+
+    async function fetchNwsAlerts() {
+      const urls = [
+        "https://api.weather.gov/alerts/active?point=36.96,-122.02",
+        "https://api.weather.gov/alerts/active?point=37.50,-122.49"
+      ];
+      const out = [];
+      const seen = new Set();
+      await Promise.all(urls.map(async (u) => {
+        try {
+          const data = await fetch(u, { headers: { Accept: "application/geo+json" } }).then((r) => r.json());
+          (data.features || []).forEach((f) => {
+            const p = f.properties || {};
+            if (!p.event || !isMarineAlertEvent(p.event)) return;
+            const key = (p.event + "|" + (p.headline || "")).toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            const high = /warning/i.test(p.event) || p.severity === "Extreme" || p.severity === "Severe";
+            out.push({
+              event: p.event,
+              severity: p.severity || "Moderate",
+              isHighSeverity: high,
+              headline: p.headline || p.event,
+              description: (p.description || "").slice(0, 600),
+              areaDesc: p.areaDesc || ""
+            });
+          });
+        } catch (_) {}
+      }));
+      return out.sort((a, b) => Number(b.isHighSeverity) - Number(a.isHighSeverity));
+    }
+
     async function fetchZoneMarine(z, tideMap) {
       const [mRes, wRes] = await Promise.all([
-        fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${z.lat}&longitude=${z.lon}&hourly=wave_height,wave_period,wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,sea_surface_temperature&length_unit=imperial&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json()),
-        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${z.lat}&longitude=${z.lon}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,surface_pressure&wind_speed_unit=kn&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json())
+        fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${z.lat}&longitude=${z.lon}&hourly=wave_height,wave_period,wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,wind_wave_height,wind_wave_period,sea_surface_temperature&length_unit=imperial&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json()),
+        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${z.lat}&longitude=${z.lon}&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,cloud_cover,precipitation_probability&daily=sunrise,sunset&wind_speed_unit=kn&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json())
       ]);
       const times = mRes.hourly?.time || [];
       const dayBuckets = {};
@@ -467,6 +506,9 @@
         const [d, t] = isoT.split("T");
         const hr = parseInt(t.split(":")[0], 10);
         if (!dayBuckets[d]) dayBuckets[d] = [];
+        const ww = mRes.hourly.wind_wave_height?.[i];
+        const wwp = mRes.hourly.wind_wave_period?.[i];
+        const wg = wRes.hourly?.wind_gusts_10m?.[i];
         dayBuckets[d].push({
           hour: hr,
           waveFt: +(mRes.hourly.wave_height?.[i] ?? 3.5).toFixed(1),
@@ -474,25 +516,42 @@
           swellDir: Math.round(mRes.hourly.wave_direction?.[i] ?? 295),
           secWaveFt: +(mRes.hourly.secondary_swell_wave_height?.[i] ?? 1.2).toFixed(1),
           secPeriodSec: Math.round(mRes.hourly.secondary_swell_wave_period?.[i] ?? 13),
+          windWaveFt: ww != null ? +ww.toFixed(1) : null,
+          windWavePeriodSec: wwp != null ? Math.round(wwp) : null,
           waterF: +(mRes.hourly.sea_surface_temperature?.[i] ?? 56.5).toFixed(1),
           airF: Math.round(wRes.hourly?.temperature_2m?.[i] ?? 58),
           windKt: Math.round(wRes.hourly?.wind_speed_10m?.[i] ?? 7),
+          windGustKt: wg != null ? Math.round(wg) : null,
           windDir: Math.round(wRes.hourly?.wind_direction_10m?.[i] ?? 295),
-          pressureHpa: wRes.hourly?.surface_pressure?.[i] ?? 1016.0
+          pressureHpa: wRes.hourly?.surface_pressure?.[i] ?? 1016.0,
+          cloudCoverPct: wRes.hourly?.cloud_cover?.[i] ?? null,
+          precipProbPct: wRes.hourly?.precipitation_probability?.[i] ?? null
         });
+      });
+
+      const sunByDate = {};
+      (wRes.daily?.time || []).forEach((dIso, i) => {
+        sunByDate[dIso] = {
+          sunrise: wRes.daily?.sunrise?.[i] || null,
+          sunset: wRes.daily?.sunset?.[i] || null
+        };
       });
 
       const days = Object.keys(dayBuckets).sort().slice(0, 7).map((iso, idx) => {
         const dt = new Date(iso + "T12:00:00");
         const lbl = idx === 0 ? "Today" : idx === 1 ? "Tomorrow" : dt.toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
         const td = tideMap[iso] || buildFallbackDay(iso, lbl, idx);
-        return { dateIso: iso, dayLabel: lbl, hourly: dayBuckets[iso], tides: td.tides, extrema: td.extrema };
+        return {
+          dateIso: iso, dayLabel: lbl, hourly: dayBuckets[iso], tides: td.tides, extrema: td.extrema,
+          sunriseIso: sunByDate[iso]?.sunrise || null,
+          sunsetIso: sunByDate[iso]?.sunset || null
+        };
       });
       return { days };
     }
 
     try {
-      const [tSc, tHmb] = await Promise.all([fetchTides("9413450"), fetchTides("9414131")]);
+      const [tSc, tHmb, alerts] = await Promise.all([fetchTides("9413450"), fetchTides("9414131"), fetchNwsAlerts()]);
       const [zSc, zDav, zPes, zHmb] = await Promise.all([
         fetchZoneMarine(ZONES.santa_cruz, tSc),
         fetchZoneMarine(ZONES.davenport, tSc),
@@ -503,6 +562,7 @@
         isLive: true,
         fetchedAt: Date.now(),
         sourceLabel: "Live NOAA Tides + Weather",
+        alerts,
         zones: { santa_cruz: zSc, davenport: zDav, pescadero: zPes, hmb: zHmb }
       };
     } catch (err) {
@@ -532,16 +592,42 @@
     const priorP = day.hourly[Math.max(0, nowHr - 3)]?.pressureHpa ?? cur.pressureHpa;
     const pDelta = cur.pressureHpa - priorP;
     const pressureTrend = pDelta >= 0.8 ? "↑ Rising" : pDelta <= -0.8 ? "↓ Falling" : "→ Steady";
-    const goStatus = cur.waveFt >= 8.0 || cur.windKt >= 20 ? "NO-GO" : cur.waveFt >= 5.5 || cur.windKt >= 14 ? "CAUTION" : "GO";
+    const activeAlerts = !isForecast ? (tel.alerts || []) : [];
+    const hasSevereAlert = activeAlerts.some((a) => a.isHighSeverity && /(surf|gale|storm)/i.test(a.event));
+    const steepChopDanger = cur.windWaveFt != null && cur.windWaveFt >= 4.5 && (cur.windWavePeriodSec ?? 10) <= 7;
+    const steepChopCaution = cur.windWaveFt != null && cur.windWaveFt >= 3.0 && (cur.windWavePeriodSec ?? 10) <= 7;
+    const goStatus =
+      hasSevereAlert || cur.waveFt >= 8.0 || cur.windKt >= 20 || (cur.windGustKt ?? 0) >= 26 || steepChopDanger
+        ? "NO-GO"
+        : activeAlerts.length || cur.waveFt >= 5.5 || cur.windKt >= 14 || (cur.windGustKt ?? 0) >= 20 || steepChopCaution
+          ? "CAUTION"
+          : "GO";
     const month = parseInt((day.dateIso || "2026-12-01").split("-")[1], 10) || 12;
+
+    const tideRate = +(slope).toFixed(1);
+    const tideFts = (day.tides || []).map((t) => t.ft);
+    const tideSwingFt = tideFts.length ? +(Math.max(...tideFts) - Math.min(...tideFts)).toFixed(1) : 0;
+    const tidePushLabel = Math.abs(tideRate) < 0.15
+      ? "Slack turn"
+      : tideRate >= 0.9 ? `+${tideRate.toFixed(1)} ft/hr • Strong In`
+      : tideRate > 0 ? `+${tideRate.toFixed(1)} ft/hr • Rising`
+      : tideRate <= -0.9 ? `${tideRate.toFixed(1)} ft/hr • Fast Out`
+      : `${tideRate.toFixed(1)} ft/hr • Falling`;
+
+    const refWaterF = safeDay > 0
+      ? z.days[safeDay - 1]?.hourly?.[nowHr]?.waterF
+      : day.hourly[Math.max(0, nowHr - 6)]?.waterF;
+    const waterTrendF = refWaterF != null ? +(cur.waterF - refWaterF).toFixed(1) : null;
 
     return {
       zoneId, dayIndex: safeDay, day, days: z.days, isForecast, nowHr, month,
       waveFt: cur.waveFt, periodSec: cur.periodSec, swellDir: cur.swellDir,
       secWaveFt: cur.secWaveFt, secPeriodSec: cur.secPeriodSec,
-      windKt: cur.windKt, windMph: Math.round(cur.windKt * 1.15), windDir: cur.windDir,
-      waterF: cur.waterF, airF: cur.airF, pressureHpa: cur.pressureHpa, pressureTrend,
-      tideFt, tideState, nextHigh, nextLow, goStatus, spline
+      windWaveFt: cur.windWaveFt ?? null, windWavePeriodSec: cur.windWavePeriodSec ?? null,
+      windKt: cur.windKt, windGustKt: cur.windGustKt ?? null, windMph: Math.round(cur.windKt * 1.15), windDir: cur.windDir,
+      waterF: cur.waterF, waterTrendF, airF: cur.airF, pressureHpa: cur.pressureHpa, pressureTrend,
+      cloudCoverPct: cur.cloudCoverPct ?? null, precipProbPct: cur.precipProbPct ?? null,
+      tideFt, tideState, tideRate, tidePushLabel, tideSwingFt, nextHigh, nextLow, goStatus, spline, activeAlerts
     };
   }
 
@@ -575,6 +661,22 @@
           </div>
           <button id="btn-refresh" class="pill" title="Refresh live NOAA & Weather" style="padding:8px 11px;">↻ Refresh</button>
         </div>
+
+        <!-- ACTIVE NWS MARINE ALERT BANNER (PASS 9) -->
+        ${snap.activeAlerts.length ? (() => {
+          const al = snap.activeAlerts[0];
+          const bg = al.isHighSeverity ? "var(--coral-soft)" : "var(--amber-soft)";
+          const bd = al.isHighSeverity ? "var(--coral-border)" : "var(--amber-border)";
+          const col = al.isHighSeverity ? "var(--coral)" : "#b45309";
+          return `
+            <div id="btn-nws-alert" style="background:${bg};border:1px solid ${bd};border-radius:13px;padding:9px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="min-width:0;">
+                <div style="font-size:10.5px;font-weight:900;color:${col};">⚠️ NWS ${esc(al.event.toUpperCase())}${snap.activeAlerts.length > 1 ? ` (+${snap.activeAlerts.length - 1})` : ""}</div>
+                <div style="font-size:11px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${esc(al.headline)}</div>
+              </div>
+              <span style="font-size:10.5px;font-weight:900;color:${col};flex-shrink:0;">Details →</span>
+            </div>`;
+        })() : ""}
 
         <!-- LOCATION SWITCHER -->
         <div class="h-scroll">
@@ -617,19 +719,19 @@
               <div class="m-k">🌊 Swell</div>
               <div class="m-v">${snap.waveFt} ft</div>
               <div class="m-s">@ ${snap.periodSec}s ${degToCompass(snap.swellDir)}</div>
-              <div class="m-t">2nd: ${snap.secWaveFt}ft @ ${snap.secPeriodSec}s</div>
+              <div class="m-t">${snap.windWaveFt != null && snap.windWaveFt >= 1.0 ? `Chop ${snap.windWaveFt}ft @ ${snap.windWavePeriodSec || 6}s` : `2nd: ${snap.secWaveFt}ft @ ${snap.secPeriodSec}s`}</div>
             </div>
             <div class="metric-tile">
               <div class="m-k">💨 Wind</div>
               <div class="m-v">${snap.windKt} kt</div>
-              <div class="m-s">${snap.windMph} mph ${degToCompass(snap.windDir)}</div>
+              <div class="m-s">${snap.windGustKt != null && snap.windGustKt > snap.windKt + 2 ? `G ${snap.windGustKt} kt ${degToCompass(snap.windDir)}` : `${snap.windMph} mph ${degToCompass(snap.windDir)}`}</div>
               <div class="m-t">${exp.windSummary}</div>
             </div>
             <div class="metric-tile">
               <div class="m-k">🌡️ Water</div>
               <div class="m-v">${snap.waterF}°F</div>
               <div class="m-s">Air ${snap.airF}°F</div>
-              <div class="m-t">Coastal SST</div>
+              <div class="m-t">${snap.waterTrendF != null && Math.abs(snap.waterTrendF) >= 0.4 ? `${snap.waterTrendF > 0 ? "↑ +" : "↓ "}${snap.waterTrendF.toFixed(1)}°F trend` : snap.precipProbPct != null && snap.precipProbPct >= 25 ? `Rain ${snap.precipProbPct}%` : snap.cloudCoverPct != null ? (snap.cloudCoverPct >= 75 ? "Fog / Overcast" : snap.cloudCoverPct >= 35 ? "Partly Cloudy" : "Clear Skies") : "Coastal SST"}</div>
             </div>
           </div>
 
@@ -655,6 +757,32 @@
           <div class="row-between" style="margin-top:9px;padding:0 4px;font-size:11.5px;font-weight:800;">
             <span>Next High: ${formatDecHour12h(snap.nextHigh.dec, 1)} (${fmtFt(snap.nextHigh.ft)}ft)</span>
             <span>Next Low: ${formatDecHour12h(snap.nextLow.dec, 1)} (${fmtFt(snap.nextLow.ft)}ft)</span>
+          </div>
+          <div class="row-between" style="margin-top:4px;padding:0 4px;font-size:10.5px;font-weight:700;color:var(--slate);">
+            <span style="color:var(--ocean);">Flow: ${snap.tidePushLabel}</span>
+            <span>Daily Swing: ${snap.tideSwingFt.toFixed(1)} ft</span>
+          </div>
+
+          <!-- 3-HOUR WIND & SWELL RAMP TIMELINE (PASS 9) -->
+          <div style="margin-top:10px;">
+            <div style="font-size:10.5px;font-weight:900;color:var(--slate);margin-bottom:5px;">Hourly Wind & Swell Ramp</div>
+            <div class="h-scroll" style="padding-bottom:4px;">
+              ${[6, 9, 12, 15, 18, 21].map((hr) => snap.day.hourly[hr]).filter(Boolean).map((pt) => {
+                const isNow = !snap.isForecast && Math.abs(pt.hour - snap.nowHr) <= 1;
+                const hi = pt.windKt >= 16 || (pt.windGustKt ?? 0) >= 22;
+                const mod = pt.windKt >= 11 || (pt.windGustKt ?? 0) >= 16;
+                const bg = hi ? "var(--coral-soft)" : mod ? "var(--amber-soft)" : "var(--tile)";
+                const bd = isNow ? "var(--ocean)" : hi ? "var(--coral-border)" : mod ? "var(--amber-border)" : "#e6eef6";
+                const col = hi ? "var(--coral)" : mod ? "#b45309" : "var(--seafoam)";
+                const gStr = pt.windGustKt != null && pt.windGustKt > pt.windKt + 2 ? ` G${pt.windGustKt}` : "";
+                return `
+                  <div style="flex-shrink:0;min-width:68px;text-align:center;background:${bg};border:${isNow ? "1.5px" : "1px"} solid ${bd};border-radius:11px;padding:6px 8px;">
+                    <div style="font-size:10px;font-weight:900;color:var(--navy);">${formatHourShort(pt.hour)}</div>
+                    <div style="font-size:10px;font-weight:900;color:${col};margin-top:2px;">${pt.windKt}kt${gStr}</div>
+                    <div style="font-size:9.5px;font-weight:700;color:var(--slate);margin-top:1px;">${pt.waveFt}ft@${pt.periodSec}s</div>
+                  </div>`;
+              }).join("")}
+            </div>
           </div>
         </div>
 
@@ -733,23 +861,45 @@
           </div>
         </div>
 
-        <!-- DAWN, DUSK & MOON -->
-        <div class="card">
-          <div class="row-between">
-            <div>
-              <div style="font-size:16px;font-weight:900;">Dawn, Dusk & Moon</div>
-              <div style="font-size:11px;color:var(--slate);font-weight:600;">${esc(snap.day.dayLabel)} • 831 Coast Light Windows</div>
-            </div>
-            <span class="pill soft-ocean" style="cursor:default;font-size:10px;">Good Bite</span>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;">
-            ${[["First Light","6:44 AM"],["Sunrise","7:12 AM"],["Sunset","4:53 PM"],["Last Light","5:21 PM"]].map(([k,v]) => `
-              <div class="metric-tile" style="text-align:center;padding:8px 4px;">
-                <div class="m-k" style="font-size:9.5px;">${k}</div>
-                <div class="m-v" style="font-size:11.5px;">${v}</div>
-              </div>`).join("")}
-          </div>
-        </div>
+        <!-- DAWN, DUSK & MOON (REAL DAILY SUNRISE/SUNSET + MOON PHASE) -->
+        ${(() => {
+          const parseSunDec = (iso) => {
+            if (!iso || !iso.includes("T")) return null;
+            const [hh, mm] = iso.split("T")[1].split(":").map(Number);
+            return hh + mm / 60;
+          };
+          const srDec = parseSunDec(snap.day.sunriseIso) ?? 7.15;
+          const ssDec = parseSunDec(snap.day.sunsetIso) ?? 16.92;
+          const flStr = formatDecHour12h(Math.max(0, srDec - 28 / 60), 1);
+          const srStr = formatDecHour12h(srDec, 1);
+          const ssStr = formatDecHour12h(ssDec, 1);
+          const llStr = formatDecHour12h(Math.min(23.95, ssDec + 28 / 60), 1);
+          const dt = new Date((snap.day.dateIso || "2026-12-15") + "T12:00:00Z");
+          const synodic = 29.53058867;
+          const refNew = Date.UTC(2000, 0, 6, 18, 14, 0);
+          const age = (((dt.getTime() - refNew) / 86400000) % synodic + synodic) % synodic;
+          const illum = Math.round((1 - Math.cos((2 * Math.PI * age) / synodic)) * 50);
+          const phase = age < 1.85 ? "New Moon" : age < 5.54 ? "Waxing Crescent" : age < 9.23 ? "First Quarter"
+            : age < 12.91 ? "Waxing Gibbous" : age < 16.61 ? "Full Moon" : age < 20.30 ? "Waning Gibbous"
+            : age < 23.99 ? "Last Quarter" : age < 27.68 ? "Waning Crescent" : "New Moon";
+          return `
+            <div class="card">
+              <div class="row-between">
+                <div>
+                  <div style="font-size:16px;font-weight:900;">Dawn, Dusk & Moon</div>
+                  <div style="font-size:11px;color:var(--slate);font-weight:600;">${esc(snap.day.dayLabel)} • ${phase} (${illum}%)</div>
+                </div>
+                <span class="pill soft-ocean" style="cursor:default;font-size:10px;">${illum >= 85 || illum <= 15 ? "Spring Tides" : "Moderate Tides"}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;">
+                ${[["First Light",flStr],["Sunrise",srStr],["Sunset",ssStr],["Last Light",llStr]].map(([k,v]) => `
+                  <div class="metric-tile" style="text-align:center;padding:8px 4px;">
+                    <div class="m-k" style="font-size:9.5px;">${k}</div>
+                    <div class="m-v" style="font-size:11.5px;">${v}</div>
+                  </div>`).join("")}
+              </div>
+            </div>`;
+        })()}
 
         <!-- COLLAPSIBLE 7-DAY MARINE OUTLOOK -->
         <div class="card">
@@ -797,6 +947,24 @@
     container.querySelector("#btn-refresh")?.addEventListener("click", async () => {
       state.telemetry = await fetchLiveTelemetry();
       renderCurrentTab();
+    });
+    container.querySelector("#btn-nws-alert")?.addEventListener("click", () => {
+      if (!snap.activeAlerts.length) return;
+      openModal(`
+        <div class="row-between"><strong style="font-size:17px;color:var(--coral);">⚠️ Active NWS Marine Alerts</strong><button id="m-close" class="pill">✕</button></div>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
+          ${snap.activeAlerts.map((a) => `
+            <div style="background:${a.isHighSeverity ? "var(--coral-soft)" : "var(--amber-soft)"};border:1px solid ${a.isHighSeverity ? "var(--coral-border)" : "var(--amber-border)"};border-radius:13px;padding:11px;">
+              <div style="font-size:13px;font-weight:900;color:${a.isHighSeverity ? "var(--coral)" : "#b45309"};">${esc(a.event)}</div>
+              <div style="font-size:12px;font-weight:700;margin-top:3px;">${esc(a.headline)}</div>
+              ${a.areaDesc ? `<div style="font-size:10.5px;color:var(--slate);margin-top:3px;">Area: ${esc(a.areaDesc)}</div>` : ""}
+              ${a.description ? `<div style="font-size:11px;margin-top:6px;line-height:1.45;white-space:pre-line;">${esc(a.description)}</div>` : ""}
+            </div>`).join("")}
+        </div>
+        <button id="m-done" class="btn-primary" style="width:100%;margin-top:14px;">Got It</button>
+      `);
+      modalCard.querySelector("#m-close")?.addEventListener("click", closeModal);
+      modalCard.querySelector("#m-done")?.addEventListener("click", closeModal);
     });
     container.querySelectorAll("[data-loc]").forEach((el) => el.addEventListener("click", () => {
       state.locationId = el.dataset.loc; state.scrubHour = null; renderCurrentTab();
@@ -1203,7 +1371,7 @@
     const targetHigh = hmbSnap.nextHigh;
     const arriveDec = (targetHigh.dec - 1.5 + 24) % 24;
     const leaveDec = (arriveDec - origin.mins / 60 + 24) % 24;
-    const jetties = evaluatePillarPointJetties(hmbSnap.waveFt, hmbSnap.periodSec, hmbSnap.swellDir, hmbSnap.windKt);
+    const jetties = evaluatePillarPointJetties(hmbSnap.waveFt, hmbSnap.periodSec, hmbSnap.swellDir, hmbSnap.windKt, hmbSnap.activeAlerts);
     const northW = snareWeight(hmbSnap.waveFt, hmbSnap.periodSec, false);
     const southW = jetties.south.snareWeight;
     const jettyStyle = (st, isNorth) => {
