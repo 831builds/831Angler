@@ -107,6 +107,7 @@
     driveOriginId: "santa_cruz",
     tideExpanded: false,
     outlookExpanded: false,
+    condTab: null, // null | "swell" | "wind" | "weather" | "nws"
     scrubHour: null,
     mapLayer: "bathy", // bathy | nautical | street
     mapFilter: "All",
@@ -495,10 +496,58 @@
       return out.sort((a, b) => Number(b.isHighSeverity) - Number(a.isHighSeverity));
     }
 
+    function parseNwsCwfZone(cwfText, zoneCode) {
+      if (!cwfText) return null;
+      const idx = cwfText.toUpperCase().indexOf(zoneCode.toUpperCase());
+      if (idx < 0) return null;
+      const rest = cwfText.slice(idx);
+      const end = rest.indexOf("$$");
+      const block = (end > 0 ? rest.slice(0, end) : rest).trim();
+      const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 3) return null;
+      const zoneName = (lines[1] || zoneCode).replace(/-+$/, "").trim();
+      const issuedLabel = lines[2] || "";
+      const start = lines.findIndex((l) => l.startsWith(".") && l.includes("..."));
+      if (start < 0) return null;
+      const periods = [];
+      let curLbl = null, curTxt = [];
+      for (let i = start; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.startsWith(".") && line.includes("...")) {
+          if (curLbl) periods.push({ label: curLbl, summary: curTxt.join(" ").trim() });
+          const sep = line.indexOf("...");
+          curLbl = line.slice(1, sep).trim();
+          curTxt = [line.slice(sep + 3).trim()];
+        } else if (curLbl) {
+          curTxt.push(line);
+        }
+      }
+      if (curLbl) periods.push({ label: curLbl, summary: curTxt.join(" ").trim() });
+      return periods.length ? { zoneCode, zoneName, issuedLabel, periods: periods.slice(0, 4) } : null;
+    }
+
+    async function fetchNwsCwfForecasts() {
+      try {
+        const idx = await fetch("https://api.weather.gov/products/types/CWF/locations/MTR", { headers: { Accept: "application/ld+json" } }).then((r) => r.json());
+        const latestUrl = idx?.["@graph"]?.[0]?.["@id"];
+        if (!latestUrl) return {};
+        const prod = await fetch(latestUrl, { headers: { Accept: "application/ld+json" } }).then((r) => r.json());
+        const txt = prod?.productText || "";
+        const out = {};
+        ["PZZ535", "PZZ545", "PZZ540"].forEach((code) => {
+          const parsed = parseNwsCwfZone(txt, code);
+          if (parsed) out[code] = parsed;
+        });
+        return out;
+      } catch (_) {
+        return {};
+      }
+    }
+
     async function fetchZoneMarine(z, tideMap) {
       const [mRes, wRes] = await Promise.all([
-        fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${z.lat}&longitude=${z.lon}&hourly=wave_height,wave_period,wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,wind_wave_height,wind_wave_period,sea_surface_temperature&length_unit=imperial&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json()),
-        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${z.lat}&longitude=${z.lon}&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,cloud_cover,precipitation_probability&daily=sunrise,sunset&wind_speed_unit=kn&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json())
+        fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${z.lat}&longitude=${z.lon}&hourly=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,secondary_swell_wave_direction,wind_wave_height,wind_wave_period,wind_wave_direction,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&length_unit=imperial&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json()),
+        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${z.lat}&longitude=${z.lon}&hourly=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,visibility,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,cloud_cover,precipitation_probability&daily=sunrise,sunset&wind_speed_unit=kn&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles&forecast_days=7`).then((r) => r.json())
       ]);
       const times = mRes.hourly?.time || [];
       const dayBuckets = {};
@@ -508,18 +557,30 @@
         if (!dayBuckets[d]) dayBuckets[d] = [];
         const ww = mRes.hourly.wind_wave_height?.[i];
         const wwp = mRes.hourly.wind_wave_period?.[i];
+        const wwd = mRes.hourly.wind_wave_direction?.[i];
         const wg = wRes.hourly?.wind_gusts_10m?.[i];
+        const cv = mRes.hourly.ocean_current_velocity?.[i];
+        const visM = wRes.hourly?.visibility?.[i];
         dayBuckets[d].push({
           hour: hr,
           waveFt: +(mRes.hourly.wave_height?.[i] ?? 3.5).toFixed(1),
+          swellFt: +(mRes.hourly.swell_wave_height?.[i] ?? mRes.hourly.wave_height?.[i] ?? 3.5).toFixed(1),
           periodSec: Math.round(mRes.hourly.wave_period?.[i] ?? 12),
           swellDir: Math.round(mRes.hourly.wave_direction?.[i] ?? 295),
           secWaveFt: +(mRes.hourly.secondary_swell_wave_height?.[i] ?? 1.2).toFixed(1),
           secPeriodSec: Math.round(mRes.hourly.secondary_swell_wave_period?.[i] ?? 13),
+          secDir: mRes.hourly.secondary_swell_wave_direction?.[i] != null ? Math.round(mRes.hourly.secondary_swell_wave_direction[i]) : null,
           windWaveFt: ww != null ? +ww.toFixed(1) : null,
           windWavePeriodSec: wwp != null ? Math.round(wwp) : null,
+          windWaveDir: wwd != null ? Math.round(wwd) : null,
+          currentKt: cv != null ? +(cv * 0.539957).toFixed(1) : null,
+          currentDir: mRes.hourly.ocean_current_direction?.[i] != null ? Math.round(mRes.hourly.ocean_current_direction[i]) : null,
           waterF: +(mRes.hourly.sea_surface_temperature?.[i] ?? 56.5).toFixed(1),
           airF: Math.round(wRes.hourly?.temperature_2m?.[i] ?? 58),
+          apparentF: wRes.hourly?.apparent_temperature?.[i] != null ? Math.round(wRes.hourly.apparent_temperature[i]) : null,
+          dewPointF: wRes.hourly?.dew_point_2m?.[i] != null ? Math.round(wRes.hourly.dew_point_2m[i]) : null,
+          humidityPct: wRes.hourly?.relative_humidity_2m?.[i] != null ? Math.round(wRes.hourly.relative_humidity_2m[i]) : null,
+          visibilityMi: visM != null ? +(visM / 1609.344).toFixed(1) : null,
           windKt: Math.round(wRes.hourly?.wind_speed_10m?.[i] ?? 7),
           windGustKt: wg != null ? Math.round(wg) : null,
           windDir: Math.round(wRes.hourly?.wind_direction_10m?.[i] ?? 295),
@@ -551,7 +612,7 @@
     }
 
     try {
-      const [tSc, tHmb, alerts] = await Promise.all([fetchTides("9413450"), fetchTides("9414131"), fetchNwsAlerts()]);
+      const [tSc, tHmb, alerts, cwf] = await Promise.all([fetchTides("9413450"), fetchTides("9414131"), fetchNwsAlerts(), fetchNwsCwfForecasts()]);
       const [zSc, zDav, zPes, zHmb] = await Promise.all([
         fetchZoneMarine(ZONES.santa_cruz, tSc),
         fetchZoneMarine(ZONES.davenport, tSc),
@@ -563,6 +624,7 @@
         fetchedAt: Date.now(),
         sourceLabel: "Live NOAA Tides + Weather",
         alerts,
+        cwf,
         zones: { santa_cruz: zSc, davenport: zDav, pescadero: zPes, hmb: zHmb }
       };
     } catch (err) {
@@ -619,15 +681,20 @@
       : day.hourly[Math.max(0, nowHr - 6)]?.waterF;
     const waterTrendF = refWaterF != null ? +(cur.waterF - refWaterF).toFixed(1) : null;
 
+    const nwsZone = zoneId === "santa_cruz" ? "PZZ535" : zoneId === "hmb" ? "PZZ540" : "PZZ545";
     return {
       zoneId, dayIndex: safeDay, day, days: z.days, isForecast, nowHr, month,
-      waveFt: cur.waveFt, periodSec: cur.periodSec, swellDir: cur.swellDir,
-      secWaveFt: cur.secWaveFt, secPeriodSec: cur.secPeriodSec,
-      windWaveFt: cur.windWaveFt ?? null, windWavePeriodSec: cur.windWavePeriodSec ?? null,
+      waveFt: cur.waveFt, swellFt: cur.swellFt ?? cur.waveFt, periodSec: cur.periodSec, swellDir: cur.swellDir,
+      secWaveFt: cur.secWaveFt, secPeriodSec: cur.secPeriodSec, secDir: cur.secDir ?? null,
+      windWaveFt: cur.windWaveFt ?? null, windWavePeriodSec: cur.windWavePeriodSec ?? null, windWaveDir: cur.windWaveDir ?? null,
+      currentKt: cur.currentKt ?? null, currentDir: cur.currentDir ?? null,
       windKt: cur.windKt, windGustKt: cur.windGustKt ?? null, windMph: Math.round(cur.windKt * 1.15), windDir: cur.windDir,
-      waterF: cur.waterF, waterTrendF, airF: cur.airF, pressureHpa: cur.pressureHpa, pressureTrend,
+      waterF: cur.waterF, waterTrendF, airF: cur.airF, apparentF: cur.apparentF ?? null, dewPointF: cur.dewPointF ?? null,
+      humidityPct: cur.humidityPct ?? null, visibilityMi: cur.visibilityMi ?? null,
+      pressureHpa: cur.pressureHpa, pressureTrend,
       cloudCoverPct: cur.cloudCoverPct ?? null, precipProbPct: cur.precipProbPct ?? null,
-      tideFt, tideState, tideRate, tidePushLabel, tideSwingFt, nextHigh, nextLow, goStatus, spline, activeAlerts
+      tideFt, tideState, tideRate, tidePushLabel, tideSwingFt, nextHigh, nextLow, goStatus, spline, activeAlerts,
+      nwsCwf: (tel.cwf || {})[nwsZone] || null
     };
   }
 
@@ -715,20 +782,20 @@
           </div>
 
           <div class="metric-grid">
-            <div class="metric-tile">
-              <div class="m-k">🌊 Swell</div>
+            <div class="metric-tile interactive ${state.condTab === "swell" ? "active" : ""}" data-cond-tile="swell" title="Tap for full Swell forecast & sea state">
+              <div class="m-head"><span class="m-k">🌊 Swell</span><span class="m-chev">${state.condTab === "swell" ? "▴" : "▾"}</span></div>
               <div class="m-v">${snap.waveFt} ft</div>
               <div class="m-s">@ ${snap.periodSec}s ${degToCompass(snap.swellDir)}</div>
               <div class="m-t">${snap.windWaveFt != null && snap.windWaveFt >= 1.0 ? `Chop ${snap.windWaveFt}ft @ ${snap.windWavePeriodSec || 6}s` : `2nd: ${snap.secWaveFt}ft @ ${snap.secPeriodSec}s`}</div>
             </div>
-            <div class="metric-tile">
-              <div class="m-k">💨 Wind</div>
+            <div class="metric-tile interactive ${state.condTab === "wind" ? "active" : ""}" data-cond-tile="wind" title="Tap for Wind ramp, Drift & Bar Check">
+              <div class="m-head"><span class="m-k">💨 Wind</span><span class="m-chev">${state.condTab === "wind" ? "▴" : "▾"}</span></div>
               <div class="m-v">${snap.windKt} kt</div>
               <div class="m-s">${snap.windGustKt != null && snap.windGustKt > snap.windKt + 2 ? `G ${snap.windGustKt} kt ${degToCompass(snap.windDir)}` : `${snap.windMph} mph ${degToCompass(snap.windDir)}`}</div>
               <div class="m-t">${exp.windSummary}</div>
             </div>
-            <div class="metric-tile">
-              <div class="m-k">🌡️ Water</div>
+            <div class="metric-tile interactive ${state.condTab === "weather" ? "active" : ""}" data-cond-tile="weather" title="Tap for Fog, Visibility & Barometer bite note">
+              <div class="m-head"><span class="m-k">🌡️ Water</span><span class="m-chev">${state.condTab === "weather" ? "▴" : "▾"}</span></div>
               <div class="m-v">${snap.waterF}°F</div>
               <div class="m-s">Air ${snap.airF}°F</div>
               <div class="m-t">${snap.waterTrendF != null && Math.abs(snap.waterTrendF) >= 0.4 ? `${snap.waterTrendF > 0 ? "↑ +" : "↓ "}${snap.waterTrendF.toFixed(1)}°F trend` : snap.precipProbPct != null && snap.precipProbPct >= 25 ? `Rain ${snap.precipProbPct}%` : snap.cloudCoverPct != null ? (snap.cloudCoverPct >= 75 ? "Fog / Overcast" : snap.cloudCoverPct >= 35 ? "Partly Cloudy" : "Clear Skies") : "Coastal SST"}</div>
@@ -746,6 +813,112 @@
             </div>
           </div>
 
+          <!-- EXPANDABLE ADVANCED CONDITIONS DRAWER (PASS 10) -->
+          <button type="button" id="btn-adv-toggle" class="adv-toggle-bar ${state.condTab ? "open" : ""}">
+            <span>${state.condTab ? `Advanced Conditions (${{ swell: "Swell", wind: "Wind", weather: "Weather", nws: "NWS VHF" }[state.condTab]})` : "More Conditions • Swell, Wind, Fog & NWS"}</span>
+            <span>${state.condTab ? "Hide ▴" : "Expand ▾"}</span>
+          </button>
+
+          ${state.condTab ? (() => {
+            const hrs = [6, 9, 12, 15, 18, 21].map((h) => snap.day.hourly[h]).filter(Boolean);
+            let body = "";
+            if (state.condTab === "swell") {
+              const ratio = snap.periodSec / Math.max(0.5, snap.waveFt);
+              const comfort = snap.waveFt <= 1.2 ? ["Glassy / Flat", "soft-green"] : ratio >= 2.2 ? ["Clean Rolling", "soft-green"] : ratio >= 1.5 ? ["Moderate Seas", "soft-amber"] : ["Steep / Choppy", "soft-coral"];
+              const maxSet = (snap.waveFt * 1.5).toFixed(1);
+              const secDirStr = snap.secDir != null ? ` ${degToCompass(snap.secDir)}` : "";
+              const chopStr = snap.windWaveFt != null && snap.windWaveFt >= 0.4
+                ? `${snap.windWaveFt}ft @ ${snap.windWavePeriodSec || 5}s${snap.windWaveDir != null ? " " + degToCompass(snap.windWaveDir) : ""}`
+                : "Clean / Minimal";
+              body = `
+                <div class="row-between"><strong style="font-size:12px;">Sea State & Swell Breakdown</strong><span class="pill ${comfort[1]}" style="padding:2px 7px;font-size:9.5px;">${comfort[0]}</span></div>
+                <div class="adv-row"><span class="k">Primary Swell</span><span class="v">${snap.swellFt} ft @ ${snap.periodSec}s ${degToCompass(snap.swellDir)} (${snap.swellDir}°)</span></div>
+                <div class="adv-row"><span class="k">Secondary Swell</span><span class="v">${snap.secWaveFt} ft @ ${snap.secPeriodSec}s${secDirStr}</span></div>
+                <div class="adv-row"><span class="k">Local Wind Chop</span><span class="v">${chopStr}</span></div>
+                <div class="adv-row"><span class="k">Occasional Max Set</span><span class="v">Up to ~${maxSet} ft (1.5× sneaker sets)</span></div>
+                <div style="font-size:10px;font-weight:900;color:var(--slate);margin-top:2px;">Hourly Swell Forecast</div>
+                <div class="h-scroll" style="padding-bottom:2px;">
+                  ${hrs.map((pt) => `
+                    <div style="flex-shrink:0;min-width:66px;text-align:center;background:#fff;border:1px solid var(--border);border-radius:10px;padding:6px 7px;">
+                      <div style="font-size:10px;font-weight:900;color:var(--navy);">${formatHourShort(pt.hour)}</div>
+                      <div style="font-size:11px;font-weight:900;color:var(--ocean);margin-top:2px;">${pt.waveFt}ft</div>
+                      <div style="font-size:9px;font-weight:700;color:var(--slate);">${pt.periodSec}s ${degToCompass(pt.swellDir)}</div>
+                    </div>`).join("")}
+                </div>`;
+            } else if (state.condTab === "wind") {
+              const strongEbb = snap.tideRate <= -0.8;
+              const onshore = exp.windAspect === "Onshore";
+              const bar = strongEbb && onshore && snap.windKt >= 10 ? ["Wind vs Ebb — Steep Bar", "soft-coral"]
+                : strongEbb && snap.windKt >= 14 ? ["Strong Ebb + Wind", "soft-amber"] : ["Clean Bar Flow", "soft-green"];
+              const driftStr = snap.currentKt != null
+                ? `${snap.currentKt} kt${snap.currentDir != null ? " toward " + degToCompass(snap.currentDir) : ""}`
+                : "Light coastal drift";
+              body = `
+                <div class="row-between"><strong style="font-size:12px;">Wind, Drift & Bar Check</strong><span class="pill ${bar[1]}" style="padding:2px 7px;font-size:9.5px;">${bar[0]}</span></div>
+                <div class="adv-row"><span class="k">Wind & Gusts</span><span class="v">${snap.windKt} kt (${snap.windMph} mph) ${degToCompass(snap.windDir)}${snap.windGustKt ? ` • G ${snap.windGustKt} kt` : ""}</span></div>
+                <div class="adv-row"><span class="k">Beach Aspect</span><span class="v">${esc(exp.windSummary)} (${exp.windAspect})</span></div>
+                <div class="adv-row"><span class="k">Surface Drift</span><span class="v">${driftStr}</span></div>
+                <div style="font-size:10px;font-weight:900;color:var(--slate);margin-top:2px;">Hourly Wind & Gust Ramp</div>
+                <div class="h-scroll" style="padding-bottom:2px;">
+                  ${hrs.map((pt) => {
+                    const hi = pt.windKt >= 16 || (pt.windGustKt ?? 0) >= 22;
+                    const mod = pt.windKt >= 11 || (pt.windGustKt ?? 0) >= 16;
+                    const bg = hi ? "var(--coral-soft)" : mod ? "var(--amber-soft)" : "#fff";
+                    const bd = hi ? "var(--coral-border)" : mod ? "var(--amber-border)" : "var(--border)";
+                    const col = hi ? "var(--coral)" : mod ? "#b45309" : "var(--seafoam)";
+                    const gStr = pt.windGustKt != null && pt.windGustKt > pt.windKt + 2 ? ` G${pt.windGustKt}` : "";
+                    return `
+                      <div style="flex-shrink:0;min-width:66px;text-align:center;background:${bg};border:1px solid ${bd};border-radius:10px;padding:6px 7px;">
+                        <div style="font-size:10px;font-weight:900;color:var(--navy);">${formatHourShort(pt.hour)}</div>
+                        <div style="font-size:10px;font-weight:900;color:${col};margin-top:2px;">${pt.windKt}kt${gStr}</div>
+                        <div style="font-size:9px;font-weight:700;color:var(--slate);">${degToCompass(pt.windDir)}</div>
+                      </div>`;
+                  }).join("")}
+                </div>`;
+            } else if (state.condTab === "weather") {
+              const visStr = snap.visibilityMi != null ? (snap.visibilityMi >= 10 ? "10+ mi (Clear)" : `${snap.visibilityMi} mi`) : "Clear";
+              const spread = snap.dewPointF != null ? snap.airF - snap.dewPointF : null;
+              const fogLbl = snap.visibilityMi != null && snap.visibilityMi < 1.5 ? "Dense Marine Fog"
+                : snap.visibilityMi != null && snap.visibilityMi < 4.0 ? "Patchy Fog"
+                : spread != null && spread <= 3 ? `High Fog Risk (${spread}°F spread)`
+                : spread != null && spread <= 6 ? "Moderate Marine Layer" : "Low Fog Risk";
+              const sky = [
+                snap.cloudCoverPct != null ? `Cloud ${snap.cloudCoverPct}%` : null,
+                snap.precipProbPct != null ? `Rain ${snap.precipProbPct}%` : null,
+                snap.humidityPct != null ? `Humidity ${snap.humidityPct}%` : null
+              ].filter(Boolean).join(" • ") || "Clear coastal skies";
+              const baroNote = snap.pressureTrend.includes("Falling")
+                ? "Falling pressure — classic pre-front feeding window"
+                : snap.pressureTrend.includes("Rising")
+                  ? "Rising pressure — post-front, fish slower & tighter to bottom"
+                  : "Steady barometer — consistent, predictable bite";
+              body = `
+                <strong style="font-size:12px;">Weather, Marine Fog & Barometer</strong>
+                <div class="adv-row"><span class="k">Air / Feels Like</span><span class="v">${snap.airF}°F (Feels like ${snap.apparentF ?? snap.airF}°F)</span></div>
+                <div class="adv-row"><span class="k">Visibility & Fog</span><span class="v">${visStr} • ${fogLbl}</span></div>
+                <div class="adv-row"><span class="k">Sky & Rain</span><span class="v">${sky}</span></div>
+                <div class="adv-row"><span class="k">Barometer Bite</span><span class="v">${baroNote}</span></div>`;
+            } else {
+              const cwf = snap.nwsCwf;
+              body = `
+                <strong style="font-size:11.5px;">${cwf ? `NOAA VHF • ${esc(cwf.zoneCode)} (${esc(cwf.zoneName)})` : "Official NWS Coastal Waters Forecast"}</strong>
+                ${cwf && cwf.periods.length ? cwf.periods.slice(0, 3).map((p) => `
+                  <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 9px;">
+                    <div style="font-size:10px;font-weight:900;color:var(--ocean);">${esc(p.label)}</div>
+                    <div style="font-size:11px;line-height:1.45;color:var(--navy);margin-top:2px;">${esc(p.summary)}</div>
+                  </div>`).join("") : `<div style="font-size:11px;color:var(--slate);">Tap Refresh to load the live official NOAA KMTR Coastal Waters Forecast.</div>`}`;
+            }
+            return `
+              <div class="adv-drawer">
+                <div class="adv-tabs">
+                  ${[["swell","Swell"],["wind","Wind"],["weather","Weather"],["nws","NWS VHF"]].map(([id, lbl]) => `
+                    <button type="button" class="adv-tab ${state.condTab === id ? "active" : ""}" data-adv-tab="${id}">${lbl}</button>
+                  `).join("")}
+                </div>
+                ${body}
+              </div>`;
+          })() : ""}
+
           <!-- SMOOTH SCRUBBABLE TIDE CHART -->
           <div class="tide-box">
             <div id="tide-header-bar"></div>
@@ -761,28 +934,6 @@
           <div class="row-between" style="margin-top:4px;padding:0 4px;font-size:10.5px;font-weight:700;color:var(--slate);">
             <span style="color:var(--ocean);">Flow: ${snap.tidePushLabel}</span>
             <span>Daily Swing: ${snap.tideSwingFt.toFixed(1)} ft</span>
-          </div>
-
-          <!-- 3-HOUR WIND & SWELL RAMP TIMELINE (PASS 9) -->
-          <div style="margin-top:10px;">
-            <div style="font-size:10.5px;font-weight:900;color:var(--slate);margin-bottom:5px;">Hourly Wind & Swell Ramp</div>
-            <div class="h-scroll" style="padding-bottom:4px;">
-              ${[6, 9, 12, 15, 18, 21].map((hr) => snap.day.hourly[hr]).filter(Boolean).map((pt) => {
-                const isNow = !snap.isForecast && Math.abs(pt.hour - snap.nowHr) <= 1;
-                const hi = pt.windKt >= 16 || (pt.windGustKt ?? 0) >= 22;
-                const mod = pt.windKt >= 11 || (pt.windGustKt ?? 0) >= 16;
-                const bg = hi ? "var(--coral-soft)" : mod ? "var(--amber-soft)" : "var(--tile)";
-                const bd = isNow ? "var(--ocean)" : hi ? "var(--coral-border)" : mod ? "var(--amber-border)" : "#e6eef6";
-                const col = hi ? "var(--coral)" : mod ? "#b45309" : "var(--seafoam)";
-                const gStr = pt.windGustKt != null && pt.windGustKt > pt.windKt + 2 ? ` G${pt.windGustKt}` : "";
-                return `
-                  <div style="flex-shrink:0;min-width:68px;text-align:center;background:${bg};border:${isNow ? "1.5px" : "1px"} solid ${bd};border-radius:11px;padding:6px 8px;">
-                    <div style="font-size:10px;font-weight:900;color:var(--navy);">${formatHourShort(pt.hour)}</div>
-                    <div style="font-size:10px;font-weight:900;color:${col};margin-top:2px;">${pt.windKt}kt${gStr}</div>
-                    <div style="font-size:9.5px;font-weight:700;color:var(--slate);margin-top:1px;">${pt.waveFt}ft@${pt.periodSec}s</div>
-                  </div>`;
-              }).join("")}
-            </div>
           </div>
         </div>
 
@@ -966,6 +1117,19 @@
       modalCard.querySelector("#m-close")?.addEventListener("click", closeModal);
       modalCard.querySelector("#m-done")?.addEventListener("click", closeModal);
     });
+    container.querySelectorAll("[data-cond-tile]").forEach((el) => el.addEventListener("click", () => {
+      const t = el.dataset.condTile;
+      state.condTab = state.condTab === t ? null : t;
+      renderCurrentTab();
+    }));
+    container.querySelector("#btn-adv-toggle")?.addEventListener("click", () => {
+      state.condTab = state.condTab ? null : "swell";
+      renderCurrentTab();
+    });
+    container.querySelectorAll("[data-adv-tab]").forEach((el) => el.addEventListener("click", () => {
+      state.condTab = el.dataset.advTab;
+      renderCurrentTab();
+    }));
     container.querySelectorAll("[data-loc]").forEach((el) => el.addEventListener("click", () => {
       state.locationId = el.dataset.loc; state.scrubHour = null; renderCurrentTab();
     }));
