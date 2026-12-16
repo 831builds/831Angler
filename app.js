@@ -1922,40 +1922,109 @@
 
   function openAndroidInstallModal(isDownloadPrompt) {
     const title = isDownloadPrompt
-      ? `Before You Download • ${APP_BUILD_VERSION}`
-      : `How to Install 831Angler • ${APP_BUILD_VERSION}`;
+      ? "Download 831Angler for Android"
+      : "How to Install 831Angler on Android";
     openModal(`
       <div class="row-between">
         <div>
-          <strong style="font-size:16.5px;">${title}</strong>
-          <div style="font-size:11px;color:var(--slate);font-weight:700;margin-top:2px;">Updated ${APP_BUILD_DATE} • <a href="patch-notes.html" style="color:var(--ocean);text-decoration:none;font-weight:800;">View Patch Notes ↗</a></div>
+          <strong style="font-size:17px;">${title}</strong>
+          <div style="font-size:11px;color:var(--slate);font-weight:700;margin-top:2px;">Free Beta • Updated Dec 15, 2026 • <a href="patch-notes.html" style="color:var(--ocean);text-decoration:none;font-weight:800;">Patch Notes ↗</a></div>
         </div>
         <button id="m-close" class="pill">✕</button>
       </div>
 
+      <div style="margin-top:10px;background:var(--mist);border:1px solid rgba(27,108,168,0.28);border-radius:12px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="pill active" style="padding:3px 8px;font-size:10px;cursor:default;">Android Only</span>
+          <span class="pill soft-amber" style="padding:3px 8px;font-size:10px;cursor:default;">Beta Version</span>
+        </div>
+        <span style="font-size:11px;font-weight:700;color:var(--navy);">For Android phones only (iPhone users: tap "Add to iPhone Home Screen" instead).</span>
+      </div>
+
       <div class="warn-callout">
-        <div class="warn-title">⚠️ Heads Up: Your phone may flag this as "unsafe" or "unrecognized"</div>
-        <p>Because 831Angler is a direct test build (<code>.apk</code>) and not on the Google Play Store yet, Android and Chrome automatically show security warnings for <strong>any</strong> app installed outside the Play Store. This is completely normal.</p>
+        <div class="warn-title">⚠️ Heads Up: Your phone will warn you before installing</div>
+        <p>Because 831Angler is a free beta app and isn't on the Google Play Store yet, Android automatically warns you about <strong>any</strong> app downloaded directly from a website. This is completely normal — here's what to tap:</p>
         <ul>
-          <li><strong>Browser warning ("File might be harmful"):</strong> Tap <strong>Download anyway</strong>.</li>
-          <li><strong>Android permission ("Unknown apps"):</strong> Tap <strong>Settings → Allow from this source</strong>, then go back and tap <strong>Install</strong>.</li>
-          <li><strong>Google Play Protect ("Unsafe app blocked" / "Unrecognized app"):</strong> Tap <strong>More details → Install anyway</strong> (or tap <strong>Scan app</strong>, then <strong>Install</strong>).</li>
+          <li><strong>"File might be harmful"</strong> → Tap <strong>Download anyway</strong>.</li>
+          <li><strong>"Unknown apps" permission</strong> → Tap <strong>Settings</strong>, turn on <strong>Allow from this source</strong>, then go back and tap <strong>Install</strong>.</li>
+          <li><strong>Google Play Protect warning</strong> → Tap <strong>More details</strong> → <strong>Install anyway</strong>.</li>
         </ul>
       </div>
 
-      <div class="info-box"><div class="lbl">Step 1 • Download (${APP_BUILD_VERSION})</div><div class="val">Tap the download button below to save <code>831Angler-v0.10.0-test.apk</code> (32.8 MB) to your Android phone.</div></div>
-      <div class="info-box"><div class="lbl">Step 2 • Open APK</div><div class="val">Open the downloaded APK from your browser's <strong>Downloads</strong> list or notification bar.</div></div>
-      <div class="info-box"><div class="lbl">Step 3 • Allow & Install</div><div class="val">Approve <strong>Allow from this source</strong> if asked, bypass any Play Protect test-app prompt via <strong>More details → Install anyway</strong>, and tap <strong>Install</strong>.</div></div>
+      <div class="info-box"><div class="lbl">Step 1 • Download the App</div><div class="val">Tap the blue <strong>Download Android App</strong> button below on your Android phone (32.8 MB).</div></div>
+      <div class="info-box"><div class="lbl">Step 2 • Open the Download</div><div class="val">Once it finishes, tap the downloaded app file in your browser's <strong>Downloads</strong> list or top notification bar.</div></div>
+      <div class="info-box"><div class="lbl">Step 3 • Tap Install</div><div class="val">Approve the prompts above if your phone asks, then tap <strong>Install</strong> and you're ready to fish!</div></div>
 
       <div style="display:flex;gap:8px;margin-top:14px;">
-        <a id="m-start-dl" class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-v0.10.0-test.apk">⬇ Download v0.10.0 APK (32.8 MB)</a>
+        <a id="m-start-dl" class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-v0.10.0-test.apk">⬇ Download Android App (32.8 MB)</a>
         <button id="m-done" class="btn-primary">Close</button>
       </div>
     `);
     modalCard.querySelector("#m-close")?.addEventListener("click", closeModal);
     modalCard.querySelector("#m-done")?.addEventListener("click", closeModal);
     modalCard.querySelector("#m-start-dl")?.addEventListener("click", (ev) => {
-      ev.currentTarget.textContent = "✓ Downloading 831Angler-v0.10.0-test.apk...";
+      ev.currentTarget.textContent = "✓ Downloading — Check Your Downloads!";
+    });
+  }
+
+  function openWelcomeDemoModal() {
+    try { localStorage.setItem("831_welcome_seen", "1"); } catch {}
+    const dismissWelcome = () => {
+      closeModal();
+    };
+    openModal(`
+      <div class="row-between">
+        <div style="display:flex;align-items:center;gap:9px;">
+          <img class="brand-logo-img" src="assets/logo-icon.png" alt="831Angler" style="width:36px;height:36px;border-radius:9px;" />
+          <div>
+            <strong style="font-size:17px;">Welcome to the 831Angler Web Demo</strong>
+            <div style="font-size:11px;color:var(--slate);font-weight:700;">Try live tides, swell, spots &amp; rigs right in your browser</div>
+          </div>
+        </div>
+        <button id="m-close" class="pill">✕</button>
+      </div>
+
+      <p style="font-size:12.5px;line-height:1.5;color:var(--navy);margin:10px 0 8px;font-weight:600;">
+        This website is a <strong>live preview</strong> of the 831Angler app. You can test the conditions, fish guides, and map here — and if you have an Android phone, the <strong>full app</strong> unlocks extra features built for actually being out on the water:
+      </p>
+
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        <div class="info-box" style="margin-top:0;">
+          <div class="lbl">🗺️ 1. Offline Maps &amp; Hwy 1 Dead-Zone Ready</div>
+          <div class="val">Saves your ocean maps, tides, and fishing rules on your phone so everything keeps working on Highway 1 or offshore with zero cell service.</div>
+        </div>
+        <div class="info-box" style="margin-top:0;">
+          <div class="lbl">📍 2. Live GPS Tracking, MPA Alerts &amp; Crab Net Finder</div>
+          <div class="val">Tracks your live dot on the chart, warns you if you're inside a no-fishing MPA zone, and gives live distance &amp; direction back to your dropped crab nets.</div>
+        </div>
+        <div class="info-box" style="margin-top:0;">
+          <div class="lbl">🌊 3. Color-Coded Seafloor Depth Lines</div>
+          <div class="val">Turn on depth contour lines over the 3D ocean floor to spot reefs, drop-offs, and canyon edges like Soquel Canyon at a glance.</div>
+        </div>
+        <div class="info-box" style="margin-top:0;">
+          <div class="lbl">🛟 4. Live Local Ocean Buoys (Side-by-Side)</div>
+          <div class="val">Pulls real-time measured wave, wind, and water temp straight from 4 local buoys (Monterey Bay, Monterey Canyon, Cabrillo Pt &amp; Half Moon Bay).</div>
+        </div>
+        <div class="info-box" style="margin-top:0;">
+          <div class="lbl">📱 5. Built for the Boat or Kayak</div>
+          <div class="val">Optional "Keep Screen Awake" while viewing the map, pinch-to-zoom fish &amp; bait photos, and smoother touch controls.</div>
+        </div>
+        <div class="info-box" style="margin-top:0;">
+          <div class="lbl">🎣 6. Local Fish Reports &amp; Card Themes</div>
+          <div class="val">Includes the latest Bayside Marine Santa Cruz fish reports and 3 fish card art styles you can switch in Settings.</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+        <button id="m-try-demo" class="btn-primary" style="flex:1;min-width:160px;">Got It — Try Web Demo</button>
+        <button id="m-get-android" class="btn-ocean" style="flex:1;min-width:160px;">Get Full Android App</button>
+      </div>
+    `);
+    modalCard.querySelector("#m-close")?.addEventListener("click", dismissWelcome);
+    modalCard.querySelector("#m-try-demo")?.addEventListener("click", dismissWelcome);
+    modalCard.querySelector("#m-get-android")?.addEventListener("click", () => {
+      try { localStorage.setItem("831_welcome_seen", "1"); } catch {}
+      openAndroidInstallModal(true);
     });
   }
 
@@ -1966,7 +2035,7 @@
           <svg style="width:18px;height:18px;color:var(--navy);flex-shrink:0;" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1.01 2.97 1.08.08 2.16-.53 2.83-1.34z"/></svg>
           <div>
             <strong style="font-size:16.5px;">Add 831Angler to iPhone Home Screen</strong>
-            <div style="font-size:11px;color:var(--slate);font-weight:700;">Web App (${APP_BUILD_VERSION}) • No App Store needed</div>
+            <div style="font-size:11px;color:var(--slate);font-weight:700;">Works right from Safari • No App Store needed</div>
           </div>
         </div>
         <button id="m-close" class="pill">✕</button>
@@ -2007,6 +2076,7 @@
   setHeaderDismissed(state.headerDismissed);
   document.getElementById("btn-dismiss-header")?.addEventListener("click", () => setHeaderDismissed(true));
   document.getElementById("btn-expand-header")?.addEventListener("click", () => setHeaderDismissed(false));
+  document.getElementById("btn-about")?.addEventListener("click", openWelcomeDemoModal);
   document.getElementById("btn-ios-install")?.addEventListener("click", openIosInstallModal);
   document.getElementById("btn-install-help").addEventListener("click", () => openAndroidInstallModal(false));
   document.getElementById("btn-download-apk")?.addEventListener("click", (e) => {
@@ -2051,6 +2121,11 @@
     const cachedTel = loadJson("831_last_telemetry", null);
     state.telemetry = cachedTel ? { ...cachedTel, isLive: false, sourceLabel: "Cached Offline" } : buildFallbackTelemetry();
     renderCurrentTab();
+
+    const forceWelcome = new URLSearchParams(window.location.search).get("welcome") === "1";
+    if (forceWelcome || !localStorage.getItem("831_welcome_seen")) {
+      setTimeout(openWelcomeDemoModal, 250);
+    }
 
     const [regs, mpas, live] = await Promise.all([
       fetch("data/cdfw_ocean_sport_regs.json").then((r) => r.json()).catch(() => null),
