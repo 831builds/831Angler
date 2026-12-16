@@ -1,4 +1,4 @@
-const CACHE_NAME = "831angler-pwa-v13";
+const CACHE_NAME = "831angler-pwa-v14";
 const CORE_ASSETS = [
   "./",
   "./index.html",

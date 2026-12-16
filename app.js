@@ -1420,22 +1420,29 @@
 
     // Base chart layer
     if (state.mapLayer === "bathy") {
-      const BathyLayer = L.GridLayer.extend({
-        createTile(coords) {
-          const img = document.createElement("img");
-          const W = 20037508.342789244, n = Math.pow(2, coords.z), ts = (2 * W) / n;
-          const minX = -W + coords.x * ts, maxX = minX + ts, maxY = W - coords.y * ts, minY = maxY - ts;
-          img.src = `https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer/exportImage?bbox=${minX.toFixed(1)},${minY.toFixed(1)},${maxX.toFixed(1)},${maxY.toFixed(1)}&bboxSR=3857&size=256,256&imageSR=3857&format=png&f=image&renderingRule=%7B%22rasterFunction%22%3A%22ColorHillshade%22%7D`;
-          return img;
-        }
-      });
-      new BathyLayer().addTo(leafletMap);
+      // Fast, CDN-cached ocean bathymetry + terrain (never 503s under traffic like dynamic NOAA ImageServer)
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 13,
+        maxZoom: 17,
+        attribution: "Esri, GEBCO, NOAA"
+      }).addTo(leafletMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 13,
+        maxZoom: 17,
+        opacity: 0.9
+      }).addTo(leafletMap);
     } else if (state.mapLayer === "nautical") {
+      // Reliable Ocean Base underneath so any slow NOAA ENC tile never shows a blank/broken square
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
+        maxNativeZoom: 13,
+        maxZoom: 17
+      }).addTo(leafletMap);
       const EncLayer = L.GridLayer.extend({
         createTile(coords) {
           const img = document.createElement("img");
           const W = 20037508.342789244, n = Math.pow(2, coords.z), ts = (2 * W) / n;
           const minX = -W + coords.x * ts, maxX = minX + ts, maxY = W - coords.y * ts, minY = maxY - ts;
+          img.onerror = () => { img.style.display = "none"; };
           img.src = `https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/MapServer/export?bbox=${minX.toFixed(1)},${minY.toFixed(1)},${maxX.toFixed(1)},${maxY.toFixed(1)}&bboxSR=3857&size=256,256&imageSR=3857&format=png&f=image`;
           return img;
         }
