@@ -222,11 +222,56 @@
   }
 
   function snareWeight(waveFt, periodSec, shelteredJetty) {
-    const eff = shelteredJetty ? waveFt * 0.72 : waveFt;
-    if (eff >= 7.0) return "8+ oz / Jetty Only";
+    const eff = shelteredJetty ? waveFt * 0.65 : waveFt;
+    if (waveFt >= 10.0 || eff >= 8.0) return "Unsafe / Too Big";
+    if (eff >= 6.5) return "8+ oz Heavy Snare";
     if (eff >= 5.0 || (eff >= 4.2 && periodSec >= 14)) return "6–8 oz Snare";
     if (eff >= 3.2) return "4–6 oz Snare";
     return "3–4 oz Snare";
+  }
+
+  function evaluatePillarPointJetties(waveFt, periodSec, swellDirDeg = 295, windKt = 8) {
+    const normDir = ((swellDirDeg % 360) + 360) % 360;
+    const southShelter = normDir >= 170 && normDir <= 250 ? 0.85 : normDir >= 251 && normDir <= 279 ? 0.66 : 0.48;
+    const periodWrapMult = periodSec >= 17 ? 1.35 : periodSec >= 15 ? 1.20 : periodSec >= 13 ? 1.08 : 1.0;
+    const southEffFt = +(waveFt * southShelter * periodWrapMult).toFixed(1);
+
+    let south;
+    if (waveFt >= 10.0 || southEffFt >= 6.0 || (waveFt >= 8.0 && periodSec >= 15) || windKt >= 22) {
+      south = {
+        badge: "NO-GO", status: "NO_GO", snareWeight: "Stay Off Rocks", effectiveSwellFt: southEffFt,
+        note: `Big ${waveFt}ft @ ${periodSec}s swell wrapping into harbor (~${southEffFt}ft eff.) — dangerous surge & sneaker waves.`
+      };
+    } else if (waveFt >= 6.5 || southEffFt >= 3.8 || (waveFt >= 5.5 && periodSec >= 15) || windKt >= 15) {
+      south = {
+        badge: "SURGE", status: "CAUTION", snareWeight: snareWeight(waveFt, periodSec, true), effectiveSwellFt: southEffFt,
+        note: `Swell wrapping past breakwater (~${southEffFt}ft eff.) — fish sheltered inner harbor side only & watch sets.`
+      };
+    } else {
+      south = {
+        badge: "CALM", status: "GO", snareWeight: snareWeight(waveFt, periodSec, true), effectiveSwellFt: southEffFt,
+        note: "Sheltered behind outer breakwater. Cast into sandy channel pocket for Dungeness & rock crab."
+      };
+    }
+
+    let north;
+    if (waveFt >= 7.5 || (waveFt >= 5.5 && periodSec >= 15) || windKt >= 20) {
+      north = {
+        badge: "NO-GO", status: "NO_GO", snareWeight: "Stay Off Rocks", effectiveSwellFt: waveFt,
+        note: `Heavy ${waveFt}ft @ ${periodSec}s Pacific surge near Mavericks — outer riprap unsafe.`
+      };
+    } else if (waveFt >= 4.5 || periodSec >= 14 || windKt >= 14) {
+      north = {
+        badge: "SURGE", status: "CAUTION", snareWeight: snareWeight(waveFt, periodSec, false), effectiveSwellFt: waveFt,
+        note: "Moderate sets hitting outer rocks — stay high on riprap and watch for sneaker waves."
+      };
+    } else {
+      north = {
+        badge: "OPEN", status: "GO", snareWeight: snareWeight(waveFt, periodSec, false), effectiveSwellFt: waveFt,
+        note: "Outer riprap open for long-cast snares + lingcod swimbaits. Watch sets near Mavericks."
+      };
+    }
+    return { south, north };
   }
 
   function bestTwoHourWindow(day, loc) {
@@ -1158,9 +1203,18 @@
     const targetHigh = hmbSnap.nextHigh;
     const arriveDec = (targetHigh.dec - 1.5 + 24) % 24;
     const leaveDec = (arriveDec - origin.mins / 60 + 24) % 24;
-    const northSafe = hmbSnap.waveFt < 5.5 && hmbSnap.periodSec < 15;
+    const jetties = evaluatePillarPointJetties(hmbSnap.waveFt, hmbSnap.periodSec, hmbSnap.swellDir, hmbSnap.windKt);
     const northW = snareWeight(hmbSnap.waveFt, hmbSnap.periodSec, false);
-    const southW = snareWeight(hmbSnap.waveFt, hmbSnap.periodSec, true);
+    const southW = jetties.south.snareWeight;
+    const jettyStyle = (st, isNorth) => {
+      if (st === "NO_GO") return { bg: "var(--coral-soft)", bd: "var(--coral-border)", pill: "nogo", col: "var(--coral)" };
+      if (st === "CAUTION") return { bg: "var(--amber-soft)", bd: "var(--amber-border)", pill: "caution", col: "#b45309" };
+      return isNorth
+        ? { bg: "var(--tile)", bd: "var(--border)", pill: "soft-ocean", col: "var(--ocean)" }
+        : { bg: "var(--seafoam-soft)", bd: "var(--seafoam-border)", pill: "go", col: "var(--seafoam)" };
+    };
+    const sSty = jettyStyle(jetties.south.status, false);
+    const nSty = jettyStyle(jetties.north.status, true);
 
     container.innerHTML = `
       <div class="tab-pane">
@@ -1207,15 +1261,15 @@
             <span style="font-size:11.5px;font-weight:900;color:var(--ocean);">${hmbSnap.waveFt}ft @ ${hmbSnap.periodSec}s</span>
           </div>
           <div class="jetty-grid">
-            <div style="background:var(--seafoam-soft);border:1px solid var(--seafoam-border);border-radius:14px;padding:11px;">
-              <div class="row-between"><strong style="font-size:13px;">South Jetty</strong><span class="pill go" style="padding:2px 6px;font-size:8.5px;">CALM</span></div>
-              <div style="font-size:12px;font-weight:900;color:var(--seafoam);margin-top:5px;">Rig: ${southW}</div>
-              <div style="font-size:10.5px;margin-top:4px;line-height:1.35;">Protected by outer breakwater. Cast into sandy channel pocket.</div>
+            <div style="background:${sSty.bg};border:1px solid ${sSty.bd};border-radius:14px;padding:11px;">
+              <div class="row-between"><strong style="font-size:13px;">South Jetty</strong><span class="pill ${sSty.pill}" style="padding:2px 6px;font-size:8.5px;">${jetties.south.badge}</span></div>
+              <div style="font-size:12px;font-weight:900;color:${sSty.col};margin-top:5px;">Rig: ${jetties.south.snareWeight}</div>
+              <div style="font-size:10.5px;margin-top:4px;line-height:1.35;">${esc(jetties.south.note)}</div>
             </div>
-            <div style="background:${northSafe ? "var(--tile)" : "var(--coral-soft)"};border:1px solid ${northSafe ? "var(--border)" : "var(--coral-border)"};border-radius:14px;padding:11px;">
-              <div class="row-between"><strong style="font-size:13px;">North Jetty</strong><span class="pill ${northSafe ? "soft-ocean" : "nogo"}" style="padding:2px 6px;font-size:8.5px;">${northSafe ? "OPEN" : "SURGE"}</span></div>
-              <div style="font-size:12px;font-weight:900;color:${northSafe ? "var(--ocean)" : "var(--coral)"};margin-top:5px;">Rig: ${northW}</div>
-              <div style="font-size:10.5px;margin-top:4px;line-height:1.35;">${northSafe ? "Outer riprap open for snares + lingcod." : "Heavy NW surge — favor South Jetty."}</div>
+            <div style="background:${nSty.bg};border:1px solid ${nSty.bd};border-radius:14px;padding:11px;">
+              <div class="row-between"><strong style="font-size:13px;">North Jetty</strong><span class="pill ${nSty.pill}" style="padding:2px 6px;font-size:8.5px;">${jetties.north.badge}</span></div>
+              <div style="font-size:12px;font-weight:900;color:${nSty.col};margin-top:5px;">Rig: ${jetties.north.snareWeight}</div>
+              <div style="font-size:10.5px;margin-top:4px;line-height:1.35;">${esc(jetties.north.note)}</div>
             </div>
           </div>
         </div>
@@ -1289,8 +1343,8 @@
             ${[
               ["Domoic Acid","CDFW Advisories","https://wildlife.ca.gov/Fishing/Ocean/Health-Advisories"],
               ["Central Regs","Rockfish & MPAs","https://wildlife.ca.gov/Fishing/Ocean/Regulations/Fishing-Map/Central"],
-              ["SC Harbor Cam","Entrance & Bar","https://www.santacruzharbor.org/harbor-webcam/"],
-              ["HMB Pillar Pt","Jetty Live Cam","https://www.smharbor.com/pillar-point-harbor-webcam"]
+              ["SC Harbor Cam","Entrance & Bar","https://www.santacruzharbor.org/santa-cruz-harbor-webcam"],
+              ["HMB Pillar Pt","Surfers Beach Cam","https://www.smharbor.com/live-camera-feed-surfers-beach"]
             ].map(([t,s,u]) => `
               <a href="${u}" target="_blank" rel="noopener" style="text-decoration:none;background:var(--tile);border:1px solid var(--border);border-radius:14px;padding:11px;display:block;">
                 <div style="font-size:12.5px;font-weight:900;color:var(--navy);">${t} ↗</div>
