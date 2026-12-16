@@ -603,9 +603,13 @@
               <div style="font-size:17px;font-weight:900;">${snap.isForecast ? esc(snap.day.dayLabel) + " • Target Fish" : "Today's Target Fish"}</div>
               <div style="font-size:11px;color:var(--slate);font-weight:600;">Conditions Score • Rules up to date as of ${state.regs?.publishedOn || "2026-12-02"}</div>
             </div>
-            <span style="font-size:11px;font-weight:800;color:var(--ocean);">Tap for rig</span>
+            <div class="scroll-nav-group">
+              <span style="font-size:10.5px;font-weight:800;color:var(--ocean);margin-right:2px;">Tap for rig</span>
+              <button type="button" class="scroll-arrow-btn" data-scroll-target="species-scroll" data-scroll-dir="-1" aria-label="Scroll fish left">‹</button>
+              <button type="button" class="scroll-arrow-btn" data-scroll-target="species-scroll" data-scroll-dir="1" aria-label="Scroll fish right">›</button>
+            </div>
           </div>
-          <div class="h-scroll">
+          <div class="h-scroll drag-scroll" id="species-scroll">
             ${scored.map((sp) => {
               const barColor = sp.score >= 82 ? "var(--coral)" : sp.score >= 68 ? "var(--seafoam-bright)" : sp.score >= 52 ? "var(--amber)" : "var(--slate)";
               const pillCls = sp.score >= 82 ? "soft-coral" : sp.score >= 68 ? "soft-green" : sp.score >= 52 ? "soft-amber" : "soft-ocean";
@@ -635,8 +639,12 @@
               <div style="font-size:16px;font-weight:900;">Live Bait Guide</div>
               <div style="font-size:11px;color:var(--slate);font-weight:600;">Tap any photo to zoom full-screen • Tap card for rig</div>
             </div>
+            <div class="scroll-nav-group">
+              <button type="button" class="scroll-arrow-btn" data-scroll-target="bait-scroll" data-scroll-dir="-1" aria-label="Scroll live bait left">‹</button>
+              <button type="button" class="scroll-arrow-btn" data-scroll-target="bait-scroll" data-scroll-dir="1" aria-label="Scroll live bait right">›</button>
+            </div>
           </div>
-          <div class="h-scroll">
+          <div class="h-scroll drag-scroll" id="bait-scroll">
             ${LIVE_BAITS.map((b) => `
               <div class="bait-card" data-bait="${b.id}">
                 <div style="display:flex;align-items:center;gap:10px;">
@@ -740,16 +748,52 @@
     container.querySelector("#open-crab-tab")?.addEventListener("click", () => {
       state.crabDayIndex = state.dayIndex; switchTab("crab");
     });
+    let suppressCardClickUntil = 0;
+    container.querySelectorAll(".h-scroll").forEach((scroller) => {
+      scroller.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        let moved = false;
+        const startX = e.pageX;
+        const startScroll = scroller.scrollLeft;
+        scroller.classList.add("is-dragging");
+        const onMove = (ev) => {
+          const dx = ev.pageX - startX;
+          if (Math.abs(dx) > 6) moved = true;
+          if (moved) scroller.scrollLeft = startScroll - dx;
+        };
+        const onUp = () => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          scroller.classList.remove("is-dragging");
+          if (moved) suppressCardClickUntil = Date.now() + 180;
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+    });
+
+    container.querySelectorAll("[data-scroll-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = container.querySelector("#" + btn.dataset.scrollTarget);
+        if (!target) return;
+        const dir = Number(btn.dataset.scrollDir) || 1;
+        target.scrollBy({ left: dir * 280, behavior: "smooth" });
+      });
+    });
+
     container.querySelectorAll("[data-species]").forEach((el) => el.addEventListener("click", () => {
+      if (Date.now() < suppressCardClickUntil) return;
       const sp = scored.find((x) => x.id === el.dataset.species);
       if (sp) openSpeciesModal(sp);
     }));
     container.querySelectorAll("[data-zoom-bait]").forEach((el) => el.addEventListener("click", (ev) => {
+      if (Date.now() < suppressCardClickUntil) return;
       ev.stopPropagation();
       const b = LIVE_BAITS.find((x) => x.id === el.dataset.zoomBait);
       if (b) openLightbox(b.name, b.where, b.img);
     }));
     container.querySelectorAll("[data-bait]").forEach((el) => el.addEventListener("click", () => {
+      if (Date.now() < suppressCardClickUntil) return;
       const b = LIVE_BAITS.find((x) => x.id === el.dataset.bait);
       if (b) openBaitModal(b);
     }));
@@ -1468,19 +1512,46 @@
     });
   }
 
-  document.getElementById("btn-install-help").addEventListener("click", () => {
+  function openAndroidInstallModal(isDownloadPrompt) {
+    const title = isDownloadPrompt
+      ? "Before You Download (Android Test APK)"
+      : "How to Install 831Angler on Android";
     openModal(`
-      <div class="row-between"><strong style="font-size:17px;">Install 831Angler on Android</strong><button id="m-close" class="pill">✕</button></div>
-      <div class="info-box"><div class="lbl">Step 1</div><div class="val">Tap <strong>Download for Android (Test APK)</strong> at the top of this page on your Android phone.</div></div>
-      <div class="info-box"><div class="lbl">Step 2</div><div class="val">Open the downloaded <code>831Angler-test.apk</code> file from your browser Downloads or Notifications.</div></div>
-      <div class="info-box"><div class="lbl">Step 3</div><div class="val">If prompted, tap <strong>Settings → Allow from this source</strong> (Install unknown apps), then tap <strong>Install</strong>.</div></div>
+      <div class="row-between">
+        <strong style="font-size:17px;">${title}</strong>
+        <button id="m-close" class="pill">✕</button>
+      </div>
+
+      <div class="warn-callout">
+        <div class="warn-title">⚠️ Heads Up: Your phone may flag this as "unsafe" or "unrecognized"</div>
+        <p>Because 831Angler is a direct test build (<code>.apk</code>) and not on the Google Play Store yet, Android and Chrome automatically show security warnings for <strong>any</strong> app installed outside the Play Store. This is completely normal.</p>
+        <ul>
+          <li><strong>Browser warning ("File might be harmful"):</strong> Tap <strong>Download anyway</strong>.</li>
+          <li><strong>Android permission ("Unknown apps"):</strong> Tap <strong>Settings → Allow from this source</strong>, then go back and tap <strong>Install</strong>.</li>
+          <li><strong>Google Play Protect ("Unsafe app blocked" / "Unrecognized app"):</strong> Tap <strong>More details → Install anyway</strong> (or tap <strong>Scan app</strong>, then <strong>Install</strong>).</li>
+        </ul>
+      </div>
+
+      <div class="info-box"><div class="lbl">Step 1 • Download</div><div class="val">Tap the download button below to save <code>831Angler-test.apk</code> (32.8 MB) to your Android phone.</div></div>
+      <div class="info-box"><div class="lbl">Step 2 • Open APK</div><div class="val">Open <code>831Angler-test.apk</code> from your browser's <strong>Downloads</strong> list or notification bar.</div></div>
+      <div class="info-box"><div class="lbl">Step 3 • Allow & Install</div><div class="val">Approve <strong>Allow from this source</strong> if asked, bypass any Play Protect test-app prompt via <strong>More details → Install anyway</strong>, and tap <strong>Install</strong>.</div></div>
+
       <div style="display:flex;gap:8px;margin-top:14px;">
-        <a class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-test.apk">⬇ Download APK (32.8 MB)</a>
+        <a id="m-start-dl" class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-test.apk">⬇ Start APK Download (32.8 MB)</a>
         <button id="m-done" class="btn-primary">Close</button>
       </div>
     `);
     modalCard.querySelector("#m-close")?.addEventListener("click", closeModal);
     modalCard.querySelector("#m-done")?.addEventListener("click", closeModal);
+    modalCard.querySelector("#m-start-dl")?.addEventListener("click", (ev) => {
+      ev.currentTarget.textContent = "✓ Downloading 831Angler-test.apk...";
+    });
+  }
+
+  document.getElementById("btn-install-help").addEventListener("click", () => openAndroidInstallModal(false));
+  document.getElementById("btn-download-apk")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    openAndroidInstallModal(true);
   });
 
   document.getElementById("btn-toggle-width").addEventListener("click", (e) => {
