@@ -110,7 +110,9 @@
     condTab: null, // null | "swell" | "wind" | "weather" | "nws"
     headerDismissed: (localStorage.getItem("831_hide_header") === "1") || window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
     scrubHour: null,
-    mapLayer: "bathy", // bathy | nautical | street
+    mapLayer: "bathy", // bathy (NOAA 3D) | ocean (Ocean Bathy) | nautical | street
+    mapLayerManual: false,
+    mapNotice: "",
     mapFilter: "All",
     showMpas: true,
     selectedSpotId: null,
@@ -1379,13 +1381,17 @@
           <div class="row-wrap" style="justify-content:space-between;">
             <div class="row-wrap">
               <button id="btn-layer-cycle" class="pill" style="box-shadow:0 3px 10px rgba(0,0,0,0.2);">
-                🗺️ ${state.mapLayer === "bathy" ? "3D Bathy" : state.mapLayer === "nautical" ? "NOAA Chart" : "Street"}
+                🗺️ ${state.mapLayer === "bathy" ? "NOAA 3D Bathy" : state.mapLayer === "ocean" ? "Ocean Bathy" : state.mapLayer === "nautical" ? "NOAA Chart" : "Street"}
               </button>
               <button id="btn-mpa-toggle" class="pill ${state.showMpas ? "active" : ""}" style="box-shadow:0 3px 10px rgba(0,0,0,0.2);">
                 MPAs ${state.showMpas ? "ON" : "OFF"}
               </button>
             </div>
             <button id="btn-drop-net" class="pill nogo" style="box-shadow:0 3px 10px rgba(0,0,0,0.25);">🦀 +Net GPS (${state.crabNets.length})</button>
+          </div>
+          <div id="map-notice-banner" style="${state.mapNotice ? "" : "display:none;"}background:rgba(255,251,235,0.96);border:1px solid #f59e0b;color:#78350f;border-radius:11px;padding:7px 10px;font-size:11px;font-weight:800;display:${state.mapNotice ? "flex" : "none"};align-items:center;justify-content:space-between;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,0.2);pointer-events:auto;">
+            <span id="map-notice-text">${esc(state.mapNotice)}</span>
+            <button id="btn-close-map-notice" type="button" style="border:none;background:transparent;color:#92400e;font-weight:900;cursor:pointer;font-size:12px;">✕</button>
           </div>
         </div>
 
@@ -1401,8 +1407,16 @@
       state.mapFilter = el.dataset.mfilter; renderCurrentTab();
     }));
     container.querySelector("#btn-layer-cycle")?.addEventListener("click", () => {
-      state.mapLayer = state.mapLayer === "bathy" ? "nautical" : state.mapLayer === "nautical" ? "street" : "bathy";
+      const order = ["bathy", "ocean", "nautical", "street"];
+      state.mapLayer = order[(order.indexOf(state.mapLayer) + 1) % order.length];
+      state.mapLayerManual = true;
+      state.mapNotice = "";
       renderCurrentTab();
+    });
+    container.querySelector("#btn-close-map-notice")?.addEventListener("click", () => {
+      state.mapNotice = "";
+      const b = document.getElementById("map-notice-banner");
+      if (b) b.style.display = "none";
     });
     container.querySelector("#btn-mpa-toggle")?.addEventListener("click", () => {
       state.showMpas = !state.showMpas; renderCurrentTab();
@@ -1420,7 +1434,36 @@
 
     // Base chart layer
     if (state.mapLayer === "bathy") {
-      // Rock-solid CDN Ocean Bathymetry base underneath so the map NEVER shows broken squares
+      let noaaErrCount = 0;
+      let noaaHandled = false;
+      const NoaaHiResBathy = L.GridLayer.extend({
+        createTile(coords) {
+          const img = document.createElement("img");
+          const W = 20037508.342789244, n = Math.pow(2, coords.z), ts = (2 * W) / n;
+          const minX = -W + coords.x * ts, maxX = minX + ts, maxY = W - coords.y * ts, minY = maxY - ts;
+          img.onerror = () => {
+            img.style.display = "none";
+            noaaErrCount++;
+            if (!noaaHandled && noaaErrCount >= 2 && state.tab === "map" && state.mapLayer === "bathy") {
+              noaaHandled = true;
+              if (!state.mapLayerManual) {
+                state.mapLayer = "ocean";
+                state.mapNotice = "⚠️ NOAA 3D Bathy servers are under maintenance — auto-switched to Ocean Bathy.";
+                renderCurrentTab();
+              } else {
+                state.mapNotice = "⚠️ NOAA 3D Bathy servers are currently under maintenance. Tap the map button to use Ocean Bathy.";
+                const b = document.getElementById("map-notice-banner");
+                const t = document.getElementById("map-notice-text");
+                if (b && t) { t.textContent = state.mapNotice; b.style.display = "flex"; }
+              }
+            }
+          };
+          img.src = `https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer/exportImage?bbox=${minX.toFixed(1)},${minY.toFixed(1)},${maxX.toFixed(1)},${maxY.toFixed(1)}&bboxSR=3857&size=256,256&imageSR=3857&format=png&f=image&renderingRule=%7B%22rasterFunction%22%3A%22ColorHillshade%22%7D`;
+          return img;
+        }
+      });
+      new NoaaHiResBathy().addTo(leafletMap);
+    } else if (state.mapLayer === "ocean") {
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
         maxNativeZoom: 13,
         maxZoom: 17,
@@ -1431,18 +1474,6 @@
         maxZoom: 17,
         opacity: 0.9
       }).addTo(leafletMap);
-      // High-res NOAA 3D ColorHillshade overlay (auto-hides silently if gis.ngdc.noaa.gov is in 503 maintenance)
-      const NoaaHiResBathy = L.GridLayer.extend({
-        createTile(coords) {
-          const img = document.createElement("img");
-          const W = 20037508.342789244, n = Math.pow(2, coords.z), ts = (2 * W) / n;
-          const minX = -W + coords.x * ts, maxX = minX + ts, maxY = W - coords.y * ts, minY = maxY - ts;
-          img.onerror = () => { img.style.display = "none"; };
-          img.src = `https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer/exportImage?bbox=${minX.toFixed(1)},${minY.toFixed(1)},${maxX.toFixed(1)},${maxY.toFixed(1)}&bboxSR=3857&size=256,256&imageSR=3857&format=png&f=image&renderingRule=%7B%22rasterFunction%22%3A%22ColorHillshade%22%7D`;
-          return img;
-        }
-      });
-      new NoaaHiResBathy({ opacity: 0.92 }).addTo(leafletMap);
     } else if (state.mapLayer === "nautical") {
       // Reliable Ocean Base underneath so any slow NOAA ENC tile never shows a blank/broken square
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
