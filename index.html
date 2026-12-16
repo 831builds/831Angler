@@ -17,8 +17,8 @@
 </head>
 <body>
   <!-- ==================== TOP STICKY ANDROID APK DOWNLOAD BAR ==================== -->
-  <header class="top-download-bar">
-    <div class="top-bar-inner">
+  <header class="top-download-bar" id="top-download-bar">
+    <div class="top-bar-inner top-bar-full">
       <div class="brand-cluster">
         <img class="brand-logo-img" src="assets/logo-icon.png" alt="831Angler Logo" />
         <div>
@@ -39,8 +39,16 @@
         <a class="btn-ghost" style="text-decoration:none;" href="patch-notes.html">Patch Notes</a>
         <button class="btn-ghost" id="btn-install-help" type="button">How to Install</button>
         <button class="btn-ghost desktop-only" id="btn-toggle-width" type="button">⤢ Full Width</button>
-        <button class="btn-dismiss-bar" id="btn-dismiss-header" type="button" title="Hide top bar (moves to bottom of Home)" aria-label="Close top bar">✕</button>
+        <button class="btn-ghost" id="btn-dismiss-header" type="button">Hide ▴</button>
       </div>
+    </div>
+
+    <div class="top-bar-mini">
+      <div style="display:flex;align-items:center;gap:7px;">
+        <img class="brand-logo-img" src="assets/logo-icon.png" alt="831Angler" style="width:22px;height:22px;border-radius:6px;" />
+        <span style="font-size:12px;font-weight:800;color:#e2e8f0;">831Angler • v0.10.0</span>
+      </div>
+      <button class="btn-ghost" id="btn-expand-header" type="button" style="padding:4px 10px;font-size:11px;">Show Downloads ▾</button>
     </div>
   </header>
 

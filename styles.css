@@ -36,8 +36,7 @@ html, body {
 
 /* ==================== TOP ANDROID DOWNLOAD & DEMO BAR ==================== */
 .top-download-bar {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 1200;
   background: rgba(9, 25, 42, 0.96);
   backdrop-filter: blur(12px);
@@ -150,42 +149,23 @@ html, body {
 }
 .btn-ghost:hover { background: rgba(255, 255, 255, 0.2); }
 
-.btn-dismiss-bar {
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
-  font-size: 13px;
-  font-weight: 900;
-  cursor: pointer;
-  display: inline-flex;
+.top-bar-mini {
+  max-width: 1060px;
+  margin: 0 auto;
+  display: none;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background 0.15s ease;
+  justify-content: space-between;
+  gap: 8px;
 }
-.btn-dismiss-bar:hover { background: rgba(255, 255, 255, 0.26); }
 
-body.header-dismissed .top-download-bar { display: none; }
-body.header-dismissed .stage { padding-top: 12px; }
-body.header-dismissed .app-shell { height: calc(100vh - 28px); }
+body.header-dismissed .top-download-bar { padding: 6px 14px; }
+body.header-dismissed .top-bar-full { display: none; }
+body.header-dismissed .top-bar-mini { display: flex; }
+body.header-dismissed .app-shell { height: calc(100vh - 58px); }
 
 @media (max-width: 600px) {
   body.header-dismissed .stage { padding: 0; }
   body.header-dismissed .app-shell { height: 100dvh; }
-}
-
-.home-footer-bar {
-  background: linear-gradient(135deg, #0b223a 0%, #164974 100%);
-  color: #fff;
-  border-radius: 18px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 8px 22px rgba(11, 34, 58, 0.16);
 }
 
 /* ==================== APP SHELL (PHONE FRAME ON DESKTOP / FULL ON MOBILE) ==================== */
