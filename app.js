@@ -1996,11 +1996,15 @@
   function setHeaderDismissed(dismissed) {
     state.headerDismissed = dismissed;
     document.body.classList.toggle("header-dismissed", dismissed);
+    const fullEl = document.querySelector(".top-bar-full");
+    const miniEl = document.getElementById("top-bar-mini");
+    if (fullEl) fullEl.hidden = dismissed;
+    if (miniEl) miniEl.hidden = !dismissed;
     try { localStorage.setItem("831_hide_header", dismissed ? "1" : "0"); } catch {}
     if (state.tab === "map" && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 120);
   }
 
-  document.body.classList.toggle("header-dismissed", state.headerDismissed);
+  setHeaderDismissed(state.headerDismissed);
   document.getElementById("btn-dismiss-header")?.addEventListener("click", () => setHeaderDismissed(true));
   document.getElementById("btn-expand-header")?.addEventListener("click", () => setHeaderDismissed(false));
   document.getElementById("btn-ios-install")?.addEventListener("click", openIosInstallModal);
@@ -2027,7 +2031,9 @@
 
   function renderCurrentTab() {
     const vp = document.getElementById("tab-viewport");
-    vp.classList.toggle("map-active", state.tab === "map");
+    const isMap = state.tab === "map";
+    vp.classList.toggle("map-active", isMap);
+    document.body.classList.toggle("map-tab-active", isMap);
     if (state.tab === "home") renderHome(vp);
     else if (state.tab === "map") renderMap(vp);
     else if (state.tab === "crab") renderCrabRun(vp);

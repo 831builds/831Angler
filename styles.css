@@ -152,21 +152,17 @@ html, body {
 .top-bar-mini {
   max-width: 1060px;
   margin: 0 auto;
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
+.top-bar-mini[hidden], .top-bar-full[hidden] { display: none !important; }
 
 body.header-dismissed .top-download-bar { padding: 6px 14px; }
-body.header-dismissed .top-bar-full { display: none; }
-body.header-dismissed .top-bar-mini { display: flex; }
+body.header-dismissed .top-bar-full { display: none !important; }
+body.header-dismissed .top-bar-mini { display: flex !important; }
 body.header-dismissed .app-shell { height: calc(100vh - 58px); }
-
-@media (max-width: 600px) {
-  body.header-dismissed .stage { padding: 0; }
-  body.header-dismissed .app-shell { height: 100dvh; }
-}
 
 /* ==================== APP SHELL (PHONE FRAME ON DESKTOP / FULL ON MOBILE) ==================== */
 .stage {
@@ -202,12 +198,35 @@ body.wide-mode .app-shell {
   .stage { padding: 0; }
   .app-shell {
     max-width: 100%;
-    height: calc(100dvh - 64px);
+    height: auto;
     max-height: none;
-    min-height: 0;
+    min-height: calc(100dvh - 40px);
     border-radius: 0;
     border: none;
     box-shadow: none;
+    overflow: visible;
+  }
+  .tab-viewport {
+    overflow: visible;
+  }
+  .tab-pane {
+    padding-bottom: 84px;
+  }
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1100;
+    box-shadow: 0 -4px 16px rgba(11, 34, 58, 0.08);
+  }
+  body.map-tab-active .app-shell {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  body.map-tab-active .tab-viewport.map-active {
+    overflow: hidden;
+    height: calc(100dvh - 64px);
   }
   .desktop-only { display: none !important; }
 }
