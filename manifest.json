@@ -1,0 +1,24 @@
+{
+  "name": "831Angler — Monterey Bay to HMB Fishing",
+  "short_name": "831Angler",
+  "description": "Live NOAA tides, swell, wind, NWS marine forecasts, official CDFW MPAs & rules, and Hwy 1 Crab Run planner.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b223a",
+  "theme_color": "#0b223a",
+  "icons": [
+    {
+      "src": "assets/logo-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    }
+  ]
+}

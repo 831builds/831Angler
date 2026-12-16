@@ -113,6 +113,31 @@ html, body {
 }
 .btn-apk:hover { transform: translateY(-1px); filter: brightness(1.06); }
 
+.os-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.btn-ios {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--navy);
+  font-weight: 800;
+  font-size: 12.5px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.btn-ios:hover { transform: translateY(-1px); background: #fff; }
+
 .btn-ghost {
   background: rgba(255, 255, 255, 0.11);
   color: #e2e8f0;

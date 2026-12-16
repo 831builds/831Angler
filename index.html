@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>831Angler — Monterey Bay to Half Moon Bay Fishing Web Demo & Android Test APK</title>
   <meta name="description" content="Interactive web demo and Android test download for 831Angler: live NOAA tides, smooth scrubbable tide chart, official CDFW MPA polygons, 12 local target species with rig diagrams, and Highway 1 Crab Run planner." />
+  <meta name="theme-color" content="#0b223a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="831Angler" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="assets/favicon.png" type="image/png" />
   <link rel="apple-touch-icon" href="assets/logo-icon.png" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -24,8 +29,13 @@
 
       <div class="top-actions">
         <a class="btn-apk" id="btn-download-apk" href="downloads/831Angler-test.apk" download="831Angler-v0.10.0-test.apk">
-          <span>⬇ Download Android APK (v0.10.0 • 32.8 MB)</span>
+          <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.46 11.46 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+          <span>Download Android APK (v0.10.0 • 32.8 MB)</span>
         </a>
+        <button class="btn-ios" id="btn-ios-install" type="button">
+          <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1.01 2.97 1.08.08 2.16-.53 2.83-1.34z"/></svg>
+          <span>iPhone: Add to Home Screen</span>
+        </button>
         <a class="btn-ghost" style="text-decoration:none;" href="patch-notes.html">Patch Notes</a>
         <button class="btn-ghost" id="btn-install-help" type="button">How to Install</button>
         <button class="btn-ghost desktop-only" id="btn-toggle-width" type="button">⤢ Full Width</button>
