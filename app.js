@@ -1389,7 +1389,7 @@
             </div>
             <button id="btn-drop-net" class="pill nogo" style="box-shadow:0 3px 10px rgba(0,0,0,0.25);">🦀 +Net GPS (${state.crabNets.length})</button>
           </div>
-          <div id="map-notice-banner" style="${state.mapNotice ? "" : "display:none;"}background:rgba(255,251,235,0.96);border:1px solid #f59e0b;color:#78350f;border-radius:11px;padding:7px 10px;font-size:11px;font-weight:800;display:${state.mapNotice ? "flex" : "none"};align-items:center;justify-content:space-between;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,0.2);pointer-events:auto;">
+          <div id="map-notice-banner" class="map-notice-bubble" style="${state.mapNotice ? "" : "display:none;"}">
             <span id="map-notice-text">${esc(state.mapNotice)}</span>
             <button id="btn-close-map-notice" type="button" style="border:none;background:transparent;color:#92400e;font-weight:900;cursor:pointer;font-size:12px;">✕</button>
           </div>
