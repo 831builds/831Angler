@@ -1988,6 +1988,10 @@
   }
 
   async function init() {
+    if (!sessionStorage.getItem("831_v")) {
+      sessionStorage.setItem("831_v", "1");
+      fetch("https://abacus.jasoncameron.dev/hit/831angler-web/home-visits").catch(() => {});
+    }
     state.telemetry = buildFallbackTelemetry();
     renderCurrentTab();
 

@@ -209,6 +209,14 @@
         <li><strong>Core Features Included:</strong> Smooth scrubbable tide chart with Expand/Shrink, 12 local Target Fish with rig diagrams &amp; verified CDFW rules, 6 Live Baits with full-screen zoomable photos, interactive Leaflet chart with 19 clickable CDFW MPA zones &amp; live NOAA depth readout, Hwy 1 Crab Run planner, Catch Logbook with CSV export, and direct Android Test APK download.</li>
       </ul>
     </article>
+
+    <div id="m" style="text-align:center;font-size:10px;color:#cbd5e1;margin-top:18px;letter-spacing:0.06em;"></div>
   </main>
+  <script>
+    fetch("https://abacus.jasoncameron.dev/info/831angler-web/home-visits")
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if (typeof d.value === "number" && d.value >= 0) document.getElementById("m").textContent = d.value; })
+      .catch(function(){});
+  </script>
 </body>
 </html>
