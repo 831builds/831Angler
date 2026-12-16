@@ -1915,13 +1915,19 @@
     });
   }
 
+  const APP_BUILD_VERSION = "v0.10.0 (Build 10)";
+  const APP_BUILD_DATE = "Dec 15, 2026 • 7:22 PM PST";
+
   function openAndroidInstallModal(isDownloadPrompt) {
     const title = isDownloadPrompt
-      ? "Before You Download (Android Test APK)"
-      : "How to Install 831Angler on Android";
+      ? `Before You Download • ${APP_BUILD_VERSION}`
+      : `How to Install 831Angler • ${APP_BUILD_VERSION}`;
     openModal(`
       <div class="row-between">
-        <strong style="font-size:17px;">${title}</strong>
+        <div>
+          <strong style="font-size:16.5px;">${title}</strong>
+          <div style="font-size:11px;color:var(--slate);font-weight:700;margin-top:2px;">Updated ${APP_BUILD_DATE} • <a href="patch-notes.html" style="color:var(--ocean);text-decoration:none;font-weight:800;">View Patch Notes ↗</a></div>
+        </div>
         <button id="m-close" class="pill">✕</button>
       </div>
 
@@ -1935,19 +1941,19 @@
         </ul>
       </div>
 
-      <div class="info-box"><div class="lbl">Step 1 • Download</div><div class="val">Tap the download button below to save <code>831Angler-test.apk</code> (32.8 MB) to your Android phone.</div></div>
-      <div class="info-box"><div class="lbl">Step 2 • Open APK</div><div class="val">Open <code>831Angler-test.apk</code> from your browser's <strong>Downloads</strong> list or notification bar.</div></div>
+      <div class="info-box"><div class="lbl">Step 1 • Download (${APP_BUILD_VERSION})</div><div class="val">Tap the download button below to save <code>831Angler-v0.10.0-test.apk</code> (32.8 MB) to your Android phone.</div></div>
+      <div class="info-box"><div class="lbl">Step 2 • Open APK</div><div class="val">Open the downloaded APK from your browser's <strong>Downloads</strong> list or notification bar.</div></div>
       <div class="info-box"><div class="lbl">Step 3 • Allow & Install</div><div class="val">Approve <strong>Allow from this source</strong> if asked, bypass any Play Protect test-app prompt via <strong>More details → Install anyway</strong>, and tap <strong>Install</strong>.</div></div>
 
       <div style="display:flex;gap:8px;margin-top:14px;">
-        <a id="m-start-dl" class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-test.apk">⬇ Start APK Download (32.8 MB)</a>
+        <a id="m-start-dl" class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-v0.10.0-test.apk">⬇ Download v0.10.0 APK (32.8 MB)</a>
         <button id="m-done" class="btn-primary">Close</button>
       </div>
     `);
     modalCard.querySelector("#m-close")?.addEventListener("click", closeModal);
     modalCard.querySelector("#m-done")?.addEventListener("click", closeModal);
     modalCard.querySelector("#m-start-dl")?.addEventListener("click", (ev) => {
-      ev.currentTarget.textContent = "✓ Downloading 831Angler-test.apk...";
+      ev.currentTarget.textContent = "✓ Downloading 831Angler-v0.10.0-test.apk...";
     });
   }
 

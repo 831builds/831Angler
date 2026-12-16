@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>831Angler — Patch Notes &amp; Build History (v0.10.0)</title>
+  <meta name="description" content="Release history, build versions, and update notes for the 831Angler interactive web demo and Android test APK." />
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .notes-wrap {
+      max-width: 780px;
+      margin: 22px auto 48px;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .notes-hero {
+      background: linear-gradient(135deg, #0b223a 0%, #164974 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 20px 22px;
+      box-shadow: 0 12px 30px rgba(11, 34, 58, 0.16);
+    }
+    .notes-hero h1 {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    .notes-hero p {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+    .release-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .release-card.latest {
+      border: 1.5px solid var(--ocean);
+      box-shadow: 0 10px 26px rgba(27, 108, 168, 0.12);
+    }
+    .release-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #edf2f7;
+    }
+    .release-ver {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--navy);
+    }
+    .release-time {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--slate);
+      margin-top: 2px;
+    }
+    .release-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--navy);
+      font-weight: 500;
+    }
+    .release-list strong {
+      font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-download-bar">
+    <div class="top-bar-inner">
+      <div class="brand-cluster">
+        <div class="brand-logo">831</div>
+        <div>
+          <div class="brand-title">831Angler • Patch Notes</div>
+          <div class="brand-sub">Current Live Build: v0.10.0 (Build 10)</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <a class="btn-ghost" style="text-decoration:none;" href="index.html">← Back to Web Demo</a>
+        <a class="btn-apk" href="downloads/831Angler-test.apk" download="831Angler-v0.10.0-test.apk">
+          <span>⬇ Download Android APK (v0.10.0 • 32.8 MB)</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="notes-wrap">
+    <section class="notes-hero">
+      <div class="row-wrap" style="margin-bottom:8px;">
+        <span class="pill go" style="cursor:default;">CURRENT: v0.10.0 (Build 10)</span>
+        <span class="pill" style="cursor:default;background:rgba(255,255,255,0.14);color:#e0f2fe;border-color:rgba(255,255,255,0.22);">Updated Dec 15, 2026 • 7:22 PM PST</span>
+      </div>
+      <h1>831Angler Release &amp; Patch Notes</h1>
+      <p>Every update since the interactive web demo and direct Android test APK went live on GitHub Pages. Both the web demo and the downloadable Android test APK stay synced to the latest build.</p>
+    </section>
+
+    <!-- v0.10.0 -->
+    <article class="release-card latest">
+      <div class="release-head">
+        <div>
+          <div class="release-ver">v0.10.0 — Build 10 (Interactive Pro Conditions Drawer)</div>
+          <div class="release-time">Dec 15, 2026 • 7:22 PM PST</div>
+        </div>
+        <div class="row-wrap">
+          <span class="pill go" style="cursor:default;">LATEST</span>
+          <span class="pill soft-ocean" style="cursor:default;">Webapp + Android APK</span>
+        </div>
+      </div>
+      <ul class="release-list">
+        <li><strong>Tap-to-Expand Metric Tiles:</strong> Tap <strong>Swell</strong>, <strong>Wind</strong>, or <strong>Water</strong> directly (or the <strong>More Conditions ▾</strong> bar) to expand detailed pro-level forecasts while keeping the default Home view clean.</li>
+        <li><strong>Swell Tab:</strong> Full 3-component breakdown (Primary Groundswell, Secondary Swell + direction, Local Wind Chop), Wave Comfort rating (<em>Clean Rolling / Moderate / Steep</em>), <strong>1.5× Max Sneaker Set</strong> estimate, and <strong>Hourly Swell Forecast</strong> (6 AM–9 PM).</li>
+        <li><strong>Wind Tab:</strong> Sustained Wind &amp; Gusts, Beach Aspect (Offshore/Onshore), live <strong>Ocean Surface Drift Current</strong>, <strong>Wind-vs-Ebb Harbor Bar Check</strong>, and color-coded <strong>Hourly Wind &amp; Gust Ramp</strong>.</li>
+        <li><strong>Weather Tab:</strong> Air &amp; Feels Like temp, live <strong>Visibility (miles)</strong>, <strong>Marine Fog Risk</strong> (Air/Dew Point spread), Humidity, Cloud/Rain %, and plain-English <strong>Barometer Bite Impact</strong>.</li>
+        <li><strong>NWS VHF Tab:</strong> Live official <strong>NOAA/NWS Coastal Waters Forecast</strong> periods for <code>PZZ535</code> (Monterey Bay), <code>PZZ545</code> (Pigeon Pt–Pt Pinos), and <code>PZZ540</code> (Half Moon Bay).</li>
+      </ul>
+    </article>
+
+    <!-- v0.9.0 -->
+    <article class="release-card">
+      <div class="release-head">
+        <div>
+          <div class="release-ver">v0.9.0 — Build 9 (Pro Conditions Telemetry &amp; NWS Alerts)</div>
+          <div class="release-time">Dec 15, 2026 • 7:09 PM PST</div>
+        </div>
+        <span class="pill soft-ocean" style="cursor:default;">Webapp + Android APK</span>
+      </div>
+      <ul class="release-list">
+        <li><strong>Live NWS Marine Hazard Alerts:</strong> Pulls active National Weather Service warnings &amp; advisories (High Surf, Sneaker Waves / Beach Hazards, Small Craft, Gale) and surfaces a tappable warning banner on Home.</li>
+        <li><strong>Richer Live Conditions:</strong> Added wind gusts, wind-wave chop separation, water temp upwelling trend, tide flow rate (<code>ft/hr</code>) &amp; daily swing, and real daily astronomical Sunrise/Sunset + Moon Phase.</li>
+        <li><strong>4-Buoy Live NDBC/CDIP Comparison (Android):</strong> Added <strong>Buoy 46240 (Cabrillo Pt Nearshore)</strong> alongside 46042, 46236, and 46012 for side-by-side offshore vs. nearshore checks.</li>
+      </ul>
+    </article>
+
+    <!-- v0.8.3 -->
+    <article class="release-card">
+      <div class="release-head">
+        <div>
+          <div class="release-ver">v0.8.3 — Build 8.3 (Pillar Point Jetty Swell Physics &amp; Live Cams)</div>
+          <div class="release-time">Dec 15, 2026 • 6:51 PM PST</div>
+        </div>
+        <span class="pill soft-ocean" style="cursor:default;">Webapp + Android APK</span>
+      </div>
+      <ul class="release-list">
+        <li><strong>Reworked HMB South &amp; North Jetty Forecast:</strong> Replaced static South Jetty "CALM" label with dynamic swell-direction shelter and long-period (15s–17s+) groundswell wrap/surge ratings (<strong>CALM / SURGE / NO-GO</strong>).</li>
+        <li><strong>Fixed Dead Harbor Cam Links:</strong> Updated both live camera links to verified official pages — <strong>Santa Cruz Harbor Webcam</strong> and <strong>Pillar Point / Surfers Beach Live Cam</strong>.</li>
+      </ul>
+    </article>
+
+    <!-- v0.8.2 -->
+    <article class="release-card">
+      <div class="release-head">
+        <div>
+          <div class="release-ver">v0.8.2 — Build 8.2 (Dungeness Crab Range Fix)</div>
+          <div class="release-time">Dec 15, 2026 • 6:39 PM PST</div>
+        </div>
+        <span class="pill soft-ocean" style="cursor:default;">Webapp + Android APK</span>
+      </div>
+      <ul class="release-list">
+        <li><strong>Accurate Local Crab Range:</strong> Fixed the scoring model so Dungeness Crab is no longer rated "Good" in the Santa Cruz / Capitola bay area (now flags rock crab locally and directs Dungeness snaring north to Pescadero / Half Moon Bay).</li>
+      </ul>
+    </article>
+
+    <!-- v0.8.1 -->
+    <article class="release-card">
+      <div class="release-head">
+        <div>
+          <div class="release-ver">v0.8.1 — Build 8.1 (Desktop Scrolling &amp; Android Install Warning)</div>
+          <div class="release-time">Dec 15, 2026 • 6:00 PM PST</div>
+        </div>
+        <span class="pill soft-green" style="cursor:default;">Webapp</span>
+      </div>
+      <ul class="release-list">
+        <li><strong>Easy Horizontal Card Scrolling:</strong> Added <strong>‹ / ›</strong> scroll arrows, mouse click-and-drag scrolling, and subtle scrollbars to Target Fish and Live Bait carousels.</li>
+        <li><strong>Android Sideload Warning Popup:</strong> Added a highlighted warning in both <strong>How to Install</strong> and <strong>Download for Android</strong> explaining why Android/Chrome/Play Protect flags direct test APKs and exact steps to install safely.</li>
+      </ul>
+    </article>
+
+    <!-- v0.8.0 -->
+    <article class="release-card">
+      <div class="release-head">
+        <div>
+          <div class="release-ver">v0.8.0 — Build 8.0 (Interactive Webapp Demo &amp; Test APK Launch)</div>
+          <div class="release-time">Dec 15, 2026 • 5:33 PM PST</div>
+        </div>
+        <span class="pill soft-ocean" style="cursor:default;">Webapp + Android APK</span>
+      </div>
+      <ul class="release-list">
+        <li><strong>Interactive Webapp Demo Live on GitHub Pages:</strong> Full 4-tab demo (Home, Map, Crab Run, Reports) powered by live NOAA CO-OPS tides and Open-Meteo marine weather.</li>
+        <li><strong>Core Features Included:</strong> Smooth scrubbable tide chart with Expand/Shrink, 12 local Target Fish with rig diagrams &amp; verified CDFW rules, 6 Live Baits with full-screen zoomable photos, interactive Leaflet chart with 19 clickable CDFW MPA zones &amp; live NOAA depth readout, Hwy 1 Crab Run planner, Catch Logbook with CSV export, and direct Android Test APK download.</li>
+      </ul>
+    </article>
+  </main>
+</body>
+</html>
