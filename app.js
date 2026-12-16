@@ -1435,27 +1435,41 @@
     // Base chart layer
     if (state.mapLayer === "bathy") {
       let noaaErrCount = 0;
+      let noaaLoadedCount = 0;
       let noaaHandled = false;
+      const triggerNoaaFallback = () => {
+        if (noaaHandled || state.tab !== "map" || state.mapLayer !== "bathy") return;
+        noaaHandled = true;
+        if (!state.mapLayerManual) {
+          state.mapLayer = "ocean";
+          state.mapNotice = "⚠️ NOAA 3D Bathy servers are under maintenance — auto-switched to Ocean Bathy.";
+          renderCurrentTab();
+        } else {
+          state.mapNotice = "⚠️ NOAA 3D Bathy servers are currently under maintenance. Tap the map button to use Ocean Bathy.";
+          const b = document.getElementById("map-notice-banner");
+          const t = document.getElementById("map-notice-text");
+          if (b && t) { t.textContent = state.mapNotice; b.style.display = "flex"; }
+        }
+      };
+      // If NOAA ImageServer hangs/stalls > 3.5s with zero loaded tiles, auto-fallback immediately
+      const noaaTimeout = setTimeout(() => {
+        if (noaaLoadedCount === 0) triggerNoaaFallback();
+      }, 3500);
       const NoaaHiResBathy = L.GridLayer.extend({
         createTile(coords) {
           const img = document.createElement("img");
           const W = 20037508.342789244, n = Math.pow(2, coords.z), ts = (2 * W) / n;
           const minX = -W + coords.x * ts, maxX = minX + ts, maxY = W - coords.y * ts, minY = maxY - ts;
+          img.onload = () => {
+            noaaLoadedCount++;
+            clearTimeout(noaaTimeout);
+          };
           img.onerror = () => {
             img.style.display = "none";
             noaaErrCount++;
-            if (!noaaHandled && noaaErrCount >= 2 && state.tab === "map" && state.mapLayer === "bathy") {
-              noaaHandled = true;
-              if (!state.mapLayerManual) {
-                state.mapLayer = "ocean";
-                state.mapNotice = "⚠️ NOAA 3D Bathy servers are under maintenance — auto-switched to Ocean Bathy.";
-                renderCurrentTab();
-              } else {
-                state.mapNotice = "⚠️ NOAA 3D Bathy servers are currently under maintenance. Tap the map button to use Ocean Bathy.";
-                const b = document.getElementById("map-notice-banner");
-                const t = document.getElementById("map-notice-text");
-                if (b && t) { t.textContent = state.mapNotice; b.style.display = "flex"; }
-              }
+            if (noaaErrCount >= 2) {
+              clearTimeout(noaaTimeout);
+              triggerNoaaFallback();
             }
           };
           img.src = `https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer/exportImage?bbox=${minX.toFixed(1)},${minY.toFixed(1)},${maxX.toFixed(1)},${maxY.toFixed(1)}&bboxSR=3857&size=256,256&imageSR=3857&format=png&f=image&renderingRule=%7B%22rasterFunction%22%3A%22ColorHillshade%22%7D`;
