@@ -282,14 +282,27 @@
     return SPECIES_META.map((sp) => {
       let base = 55;
       const factors = [];
+      let minScore = 20, maxScore = 96;
+      const isSantaCruzBay = loc.zoneId === "santa_cruz";
       if (sp.id === "CRAB") {
-        base = crabOpen ? 78 : 30;
-        if (crabOpen) {
+        if (!crabOpen) {
+          base = 30; minScore = 30; maxScore = 30;
+          factors.push({ label: "Season", input: "Dungeness closed — rock crab open yr-round", points: 0 });
+        } else if (isSantaCruzBay) {
+          base = 12; minScore = 10; maxScore = 18;
+          factors.push({ label: "Location range", input: "No Dungeness fishery in Santa Cruz — head north to Pescadero / HMB (rock crab only locally)", points: 0 });
+        } else {
+          base = 78;
+          factors.push({
+            label: "Location range",
+            input: loc.zoneId === "davenport"
+              ? "South edge of Dungeness range — Pescadero / HMB is stronger"
+              : "Prime Hwy 1 Dungeness zone (Pescadero – HMB)",
+            points: loc.zoneId === "davenport" ? -12 : 0
+          });
           factors.push({ label: "Tide phase", input: `${snap.tideState} ${fmtFt(snap.tideFt)} ft`, points: slack ? 14 : incoming ? 9 : 4 });
           factors.push({ label: "Swell", input: `${snap.waveFt} ft @ ${snap.periodSec}s`, points: -Math.round(Math.max(0, snap.waveFt - 5.5) * 6) });
           factors.push({ label: "Coast exposure", input: `${loc.label} • ${exp.swellSummary}`, points: exp.delta });
-        } else {
-          factors.push({ label: "Season", input: "Dungeness closed — rock crab open yr-round", points: 0 });
         }
       } else if (sp.id === "SURFPERCH") {
         base = 40;
@@ -326,11 +339,15 @@
       const cf = recentCatchPoints(sp.id);
       if (cf) factors.push(cf);
       const raw = base + factors.reduce((a, b) => a + b.points, 0);
-      const score = Math.max(20, Math.min(96, raw));
+      const score = Math.max(minScore, Math.min(maxScore, raw));
       const badge = score >= 82 ? "Prime" : score >= 68 ? "Good" : score >= 52 ? "Fair" : "Slow";
       const reason = sp.id === "KING_SALMON"
         ? "CHECK CDFW — verify active salmon season"
-        : `${snap.tideState} tide • ${snap.waveFt}ft @ ${snap.periodSec}s`;
+        : sp.id === "CRAB" && !crabOpen
+          ? "Dungeness closed (Rock crab open yr-round)"
+          : sp.id === "CRAB" && isSantaCruzBay
+            ? "No Dungeness in Santa Cruz — head north to Pescadero / HMB"
+            : `${snap.tideState} tide • ${snap.waveFt}ft @ ${snap.periodSec}s`;
       return { ...sp, score, badge, reason, factors };
     }).sort((a, b) => b.score - a.score);
   }
