@@ -1420,7 +1420,7 @@
 
     // Base chart layer
     if (state.mapLayer === "bathy") {
-      // Fast, CDN-cached ocean bathymetry + terrain (never 503s under traffic like dynamic NOAA ImageServer)
+      // Rock-solid CDN Ocean Bathymetry base underneath so the map NEVER shows broken squares
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
         maxNativeZoom: 13,
         maxZoom: 17,
@@ -1431,6 +1431,18 @@
         maxZoom: 17,
         opacity: 0.9
       }).addTo(leafletMap);
+      // High-res NOAA 3D ColorHillshade overlay (auto-hides silently if gis.ngdc.noaa.gov is in 503 maintenance)
+      const NoaaHiResBathy = L.GridLayer.extend({
+        createTile(coords) {
+          const img = document.createElement("img");
+          const W = 20037508.342789244, n = Math.pow(2, coords.z), ts = (2 * W) / n;
+          const minX = -W + coords.x * ts, maxX = minX + ts, maxY = W - coords.y * ts, minY = maxY - ts;
+          img.onerror = () => { img.style.display = "none"; };
+          img.src = `https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_all/ImageServer/exportImage?bbox=${minX.toFixed(1)},${minY.toFixed(1)},${maxX.toFixed(1)},${maxY.toFixed(1)}&bboxSR=3857&size=256,256&imageSR=3857&format=png&f=image&renderingRule=%7B%22rasterFunction%22%3A%22ColorHillshade%22%7D`;
+          return img;
+        }
+      });
+      new NoaaHiResBathy({ opacity: 0.92 }).addTo(leafletMap);
     } else if (state.mapLayer === "nautical") {
       // Reliable Ocean Base underneath so any slow NOAA ENC tile never shows a blank/broken square
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
@@ -1500,12 +1512,22 @@
             ftEl.textContent = "Land / Shore";
             subEl.textContent = `${c.lat.toFixed(3)}, ${c.lng.toFixed(3)}`;
           }
-        } catch {}
+        } catch {
+          const ftEl = document.getElementById("depth-ft"), subEl = document.getElementById("depth-sub");
+          if (ftEl && subEl) {
+            ftEl.textContent = "Depth N/A";
+            subEl.textContent = "NOAA server busy";
+          }
+        }
       }, 380);
     };
     leafletMap.on("moveend", queryDepth);
     queryDepth();
     renderMapSpotSheet();
+
+    if (!localStorage.getItem("831_map_demo_seen")) {
+      setTimeout(openMapDemoModal, 220);
+    }
   }
 
   function renderMapSpotSheet() {
@@ -1972,6 +1994,34 @@
     modalCard.querySelector("#m-start-dl")?.addEventListener("click", (ev) => {
       ev.currentTarget.textContent = "✓ Downloading — Check Your Downloads!";
     });
+  }
+
+  function openMapDemoModal() {
+    try { localStorage.setItem("831_map_demo_seen", "1"); } catch {}
+    openModal(`
+      <div class="row-between">
+        <div>
+          <strong style="font-size:17px;">🗺️ Demo Map Preview</strong>
+          <div style="font-size:11px;color:var(--slate);font-weight:700;margin-top:2px;">Simplified browser bathymetry</div>
+        </div>
+        <button id="m-close" class="pill">✕</button>
+      </div>
+      <p style="font-size:12.5px;line-height:1.5;color:var(--navy);margin:10px 0 8px;font-weight:600;">
+        This web map uses a lighter preview chart so it loads fast in any browser. The <strong>full Android app</strong> has a much sharper, more detailed ocean map built for the water:
+      </p>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        <div class="info-box" style="margin-top:0;"><div class="lbl">🌊 Higher-Detail 3D Seafloor &amp; Depth Lines</div><div class="val">Color-coded depth contour lines right over the 3D ocean floor so reefs, ledges, and Soquel Canyon stand out clearly.</div></div>
+        <div class="info-box" style="margin-top:0;"><div class="lbl">📶 Saved Offline on Your Phone</div><div class="val">Maps stay cached on your phone so they keep working on Highway 1 or offshore with no cell service.</div></div>
+        <div class="info-box" style="margin-top:0;"><div class="lbl">📍 Live GPS, MPA Warnings &amp; Crab Net Finder</div><div class="val">Tracks your live dot on the chart, warns if you drift into a closed MPA, and shows distance &amp; direction back to your crab nets.</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+        <button id="m-map-ok" class="btn-primary" style="flex:1;min-width:150px;">Got It — View Demo Map</button>
+        <button id="m-map-dl" class="btn-ocean" style="flex:1;min-width:150px;">Download Android App</button>
+      </div>
+    `);
+    modalCard.querySelector("#m-close")?.addEventListener("click", closeModal);
+    modalCard.querySelector("#m-map-ok")?.addEventListener("click", closeModal);
+    modalCard.querySelector("#m-map-dl")?.addEventListener("click", () => openAndroidInstallModal(true));
   }
 
   function openWelcomeDemoModal() {
