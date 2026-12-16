@@ -108,6 +108,7 @@
     tideExpanded: false,
     outlookExpanded: false,
     condTab: null, // null | "swell" | "wind" | "weather" | "nws"
+    headerDismissed: (localStorage.getItem("831_hide_header") === "1") || window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
     scrubHour: null,
     mapLayer: "bathy", // bathy | nautical | street
     mapFilter: "All",
@@ -1093,6 +1094,33 @@
             <span>Plan Drive & Tide Timing + All 5 Hwy 1 Stops</span><span>→</span>
           </div>
         </div>
+
+        ${state.headerDismissed ? `
+        <!-- BOTTOM APP DOWNLOADS & INSTALL FOOTER (WHEN TOP BAR IS CLOSED) -->
+        <div class="home-footer-bar">
+          <div class="row-between">
+            <div style="display:flex;align-items:center;gap:9px;">
+              <img class="brand-logo-img" src="assets/logo-icon.png" alt="831Angler" style="width:32px;height:32px;border-radius:8px;" />
+              <div>
+                <div style="font-size:13.5px;font-weight:900;">831Angler • ${APP_BUILD_VERSION}</div>
+                <div style="font-size:10.5px;color:#93c5fd;font-weight:600;">Android APK, iPhone Home Screen &amp; Patch Notes</div>
+              </div>
+            </div>
+            <button type="button" id="btn-restore-header" class="btn-ghost" style="padding:5px 9px;font-size:10.5px;">Show Top Bar</button>
+          </div>
+          <div class="row-wrap" style="gap:7px;">
+            <a class="btn-apk" id="btn-footer-apk" href="downloads/831Angler-test.apk" download="831Angler-v0.10.0-test.apk" style="font-size:11.5px;padding:7px 11px;">
+              <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.46 11.46 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+              <span>Android APK (v0.10.0)</span>
+            </a>
+            <button class="btn-ios" id="btn-footer-ios" type="button" style="font-size:11.5px;padding:7px 11px;">
+              <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1.01 2.97 1.08.08 2.16-.53 2.83-1.34z"/></svg>
+              <span>iPhone Home Screen</span>
+            </button>
+            <a class="btn-ghost" style="text-decoration:none;" href="patch-notes.html">Patch Notes</a>
+            <button class="btn-ghost" id="btn-footer-help" type="button">How to Install</button>
+          </div>
+        </div>` : ""}
       </div>`;
 
     container.querySelector("#btn-refresh")?.addEventListener("click", async () => {
@@ -1142,6 +1170,12 @@
     container.querySelector("#open-crab-tab")?.addEventListener("click", () => {
       state.crabDayIndex = state.dayIndex; switchTab("crab");
     });
+    container.querySelector("#btn-footer-apk")?.addEventListener("click", (ev) => {
+      ev.preventDefault(); openAndroidInstallModal(true);
+    });
+    container.querySelector("#btn-footer-ios")?.addEventListener("click", openIosInstallModal);
+    container.querySelector("#btn-footer-help")?.addEventListener("click", () => openAndroidInstallModal(false));
+    container.querySelector("#btn-restore-header")?.addEventListener("click", () => setHeaderDismissed(false));
     let suppressCardClickUntil = 0;
     container.querySelectorAll(".h-scroll").forEach((scroller) => {
       scroller.addEventListener("mousedown", (e) => {
@@ -1991,6 +2025,16 @@
     modalCard.querySelector("#m-done")?.addEventListener("click", closeModal);
   }
 
+  function setHeaderDismissed(dismissed) {
+    state.headerDismissed = dismissed;
+    document.body.classList.toggle("header-dismissed", dismissed);
+    try { localStorage.setItem("831_hide_header", dismissed ? "1" : "0"); } catch {}
+    if (state.tab === "map" && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 120);
+    if (state.tab === "home") renderCurrentTab();
+  }
+
+  document.body.classList.toggle("header-dismissed", state.headerDismissed);
+  document.getElementById("btn-dismiss-header")?.addEventListener("click", () => setHeaderDismissed(true));
   document.getElementById("btn-ios-install")?.addEventListener("click", openIosInstallModal);
   document.getElementById("btn-install-help").addEventListener("click", () => openAndroidInstallModal(false));
   document.getElementById("btn-download-apk")?.addEventListener("click", (e) => {
