@@ -26,18 +26,23 @@
 
   /* ==================== CATALOG DATA ==================== */
   const ZONES = {
-    santa_cruz: { id: "santa_cruz", name: "Santa Cruz & Monterey Bay", lat: 36.96, lon: -122.02, station: "9413450" },
-    davenport:  { id: "davenport",  name: "Davenport & North Coast",   lat: 37.01, lon: -122.20, station: "9413450" },
-    pescadero:  { id: "pescadero",  name: "Pescadero & Bean Hollow",   lat: 37.26, lon: -122.41, station: "9414131" },
-    hmb:        { id: "hmb",        name: "Half Moon Bay & Pillar Pt", lat: 37.50, lon: -122.49, station: "9414131" }
+    santa_cruz:   { id: "santa_cruz",   name: "Santa Cruz & North Bay",    lat: 36.96, lon: -122.02, station: "9413450" },
+    moss_landing: { id: "moss_landing", name: "Moss Landing & Sunset",     lat: 36.81, lon: -121.79, station: "9413450" },
+    monterey:     { id: "monterey",     name: "Monterey & Pacific Grove",  lat: 36.61, lon: -121.89, station: "9413450" },
+    davenport:    { id: "davenport",    name: "Davenport & North Coast",   lat: 37.01, lon: -122.20, station: "9413450" },
+    pescadero:    { id: "pescadero",    name: "Pescadero & Bean Hollow",   lat: 37.26, lon: -122.41, station: "9414131" },
+    hmb:          { id: "hmb",          name: "Half Moon Bay & Pillar Pt", lat: 37.50, lon: -122.49, station: "9414131" }
   };
 
   const HOME_LOCATIONS = [
-    { id: "sc_harbor", label: "Santa Cruz Harbor", zoneId: "santa_cruz", facingDeg: 185, sheltered: true },
-    { id: "capitola",  label: "Capitola / Aptos",  zoneId: "santa_cruz", facingDeg: 205, sheltered: true },
-    { id: "davenport", label: "Davenport",         zoneId: "davenport",  facingDeg: 245, sheltered: false },
-    { id: "pescadero", label: "Pescadero",         zoneId: "pescadero",  facingDeg: 265, sheltered: false },
-    { id: "hmb",       label: "Half Moon Bay",     zoneId: "hmb",        facingDeg: 260, sheltered: false }
+    { id: "sc_harbor",      label: "Santa Cruz Harbor", zoneId: "santa_cruz",   facingDeg: 185, sheltered: true },
+    { id: "capitola",       label: "Capitola / Aptos",  zoneId: "santa_cruz",   facingDeg: 205, sheltered: true },
+    { id: "sunset_manresa", label: "Sunset / Manresa",  zoneId: "moss_landing", facingDeg: 245, sheltered: false },
+    { id: "moss_landing",   label: "Moss Landing",      zoneId: "moss_landing", facingDeg: 265, sheltered: false },
+    { id: "monterey_pg",    label: "Monterey / PG",     zoneId: "monterey",     facingDeg: 5,   sheltered: true },
+    { id: "davenport",      label: "Davenport",         zoneId: "davenport",    facingDeg: 245, sheltered: false },
+    { id: "pescadero",      label: "Pescadero",         zoneId: "pescadero",    facingDeg: 265, sheltered: false },
+    { id: "hmb",            label: "Half Moon Bay",     zoneId: "hmb",          facingDeg: 260, sheltered: false }
   ];
 
   const DRIVE_ORIGINS = [
@@ -335,14 +340,14 @@
       let base = 55;
       const factors = [];
       let minScore = 20, maxScore = 96;
-      const isSantaCruzBay = loc.zoneId === "santa_cruz";
+      const isMontereyBayNoDungie = ["santa_cruz", "moss_landing", "monterey"].includes(loc.zoneId);
       if (sp.id === "CRAB") {
         if (!crabOpen) {
           base = 30; minScore = 30; maxScore = 30;
           factors.push({ label: "Season", input: "Dungeness closed — rock crab open yr-round", points: 0 });
-        } else if (isSantaCruzBay) {
+        } else if (isMontereyBayNoDungie) {
           base = 12; minScore = 10; maxScore = 18;
-          factors.push({ label: "Location range", input: "No Dungeness fishery in Santa Cruz — head north to Pescadero / HMB (rock crab only locally)", points: 0 });
+          factors.push({ label: "Location range", input: "No Dungeness fishery in Monterey Bay — head north to Pescadero / HMB (rock crab only locally)", points: 0 });
         } else {
           base = 78;
           factors.push({
@@ -397,8 +402,8 @@
         ? "CHECK CDFW — verify active salmon season"
         : sp.id === "CRAB" && !crabOpen
           ? "Dungeness closed (Rock crab open yr-round)"
-          : sp.id === "CRAB" && isSantaCruzBay
-            ? "No Dungeness in Santa Cruz — head north to Pescadero / HMB"
+          : sp.id === "CRAB" && isMontereyBayNoDungie
+            ? "No Dungeness in Monterey Bay — head north to Pescadero / HMB"
             : `${snap.tideState} tide • ${snap.waveFt}ft @ ${snap.periodSec}s`;
       return { ...sp, score, badge, reason, factors };
     }).sort((a, b) => b.score - a.score);
@@ -616,8 +621,10 @@
 
     try {
       const [tSc, tHmb, alerts, cwf] = await Promise.all([fetchTides("9413450"), fetchTides("9414131"), fetchNwsAlerts(), fetchNwsCwfForecasts()]);
-      const [zSc, zDav, zPes, zHmb] = await Promise.all([
+      const [zSc, zMoss, zMtry, zDav, zPes, zHmb] = await Promise.all([
         fetchZoneMarine(ZONES.santa_cruz, tSc),
+        fetchZoneMarine(ZONES.moss_landing, tSc),
+        fetchZoneMarine(ZONES.monterey, tSc),
         fetchZoneMarine(ZONES.davenport, tSc),
         fetchZoneMarine(ZONES.pescadero, tHmb),
         fetchZoneMarine(ZONES.hmb, tHmb)
@@ -628,7 +635,7 @@
         sourceLabel: "Live NOAA Tides + Weather",
         alerts,
         cwf,
-        zones: { santa_cruz: zSc, davenport: zDav, pescadero: zPes, hmb: zHmb }
+        zones: { santa_cruz: zSc, moss_landing: zMoss, monterey: zMtry, davenport: zDav, pescadero: zPes, hmb: zHmb }
       };
     } catch (err) {
       console.warn("Live fetch fallback:", err);
@@ -684,7 +691,7 @@
       : day.hourly[Math.max(0, nowHr - 6)]?.waterF;
     const waterTrendF = refWaterF != null ? +(cur.waterF - refWaterF).toFixed(1) : null;
 
-    const nwsZone = zoneId === "santa_cruz" ? "PZZ535" : zoneId === "hmb" ? "PZZ540" : "PZZ545";
+    const nwsZone = ["santa_cruz", "moss_landing", "monterey"].includes(zoneId) ? "PZZ535" : zoneId === "hmb" ? "PZZ540" : "PZZ545";
     return {
       zoneId, dayIndex: safeDay, day, days: z.days, isForecast, nowHr, month,
       waveFt: cur.waveFt, swellFt: cur.swellFt ?? cur.waveFt, periodSec: cur.periodSec, swellDir: cur.swellDir,
@@ -1481,12 +1488,13 @@
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
         maxNativeZoom: 13,
         maxZoom: 17,
+        className: "ocean-bathy-boost",
         attribution: "Esri, GEBCO, NOAA"
       }).addTo(leafletMap);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}", {
         maxNativeZoom: 13,
         maxZoom: 17,
-        opacity: 0.9
+        opacity: 0.92
       }).addTo(leafletMap);
     } else if (state.mapLayer === "nautical") {
       // Reliable Ocean Base underneath so any slow NOAA ENC tile never shows a blank/broken square
