@@ -674,10 +674,6 @@ body.wide-mode .app-shell {
 }
 .map-top-bar > * { pointer-events: auto; }
 
-.ocean-bathy-boost {
-  filter: contrast(1.85) saturate(1.45) brightness(0.92);
-}
-
 .map-notice-bubble {
   position: relative;
   margin-top: 6px;

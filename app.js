@@ -1488,7 +1488,6 @@
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
         maxNativeZoom: 13,
         maxZoom: 17,
-        className: "ocean-bathy-boost",
         attribution: "Esri, GEBCO, NOAA"
       }).addTo(leafletMap);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}", {
