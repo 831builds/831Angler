@@ -729,11 +729,22 @@
               <span style="font-size:21px;font-weight:900;color:var(--navy);">831Angler • Coast</span>
               <span class="pill ${goCls}" style="cursor:default;">${snap.goStatus}</span>
             </div>
-            <div style="margin-top:6px;">
+            <div style="margin-top:6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
               <span class="pill soft-ocean" style="cursor:default;font-size:10.5px;">
                 <span style="width:7px;height:7px;border-radius:50%;background:${tel.isLive ? "#24a87c" : "#d97706"};display:inline-block;"></span>
                 ${tel.isLive ? "LIVE" : "PREVIEW"} • ${timeStr}
               </span>
+              <a class="donate-coffee-pill" href="https://ko-fi.com/831builds" target="_blank" rel="noopener" title="Support 831Angler on Ko-fi">
+                <svg class="coffee-svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <path class="steam s1" d="M7 8.8C7 7 8.4 6.6 8.4 4.8C8.4 3.5 7.5 2.6 7.5 2.6" />
+                  <path class="steam s2" d="M10.5 8.8C10.5 7 11.9 6.6 11.9 4.8C11.9 3.5 11 2.6 11 2.6" />
+                  <path class="steam s3" d="M14 8.8C14 7 15.4 6.6 15.4 4.8C15.4 3.5 14.5 2.6 14.5 2.6" />
+                  <path class="mug-body" d="M4.5 10.5h11.5v5.6a4.1 4.1 0 0 1-4.1 4.1H8.6a4.1 4.1 0 0 1-4.1-4.1v-5.6z" />
+                  <path class="mug-handle" d="M16 11.8h1.8a2.3 2.3 0 0 1 0 4.6H16" />
+                  <line class="mug-saucer" x1="3.5" y1="21.8" x2="17" y2="21.8" />
+                </svg>
+                <span>Donate</span>
+              </a>
             </div>
           </div>
           <button id="btn-refresh" class="pill" title="Refresh live NOAA & Weather" style="padding:8px 11px;">↻ Refresh</button>
