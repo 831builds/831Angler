@@ -2221,6 +2221,21 @@
   }
   document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
+  function renderTrailer(container) {
+    // Fresh ocean data redraws the open tab. Leave the video alone so it doesn't start over.
+    if (container.querySelector(".trailer-video")) return;
+    container.innerHTML = `
+      <div class="tab-pane">
+        <div>
+          <div style="font-size:21px;font-weight:900;">Trailer</div>
+          <div style="font-size:12px;color:var(--slate);font-weight:600;">The Android app in 30 seconds. Turn your sound on.</div>
+        </div>
+        <video class="trailer-video" controls playsinline preload="metadata" poster="assets/trailer/poster.jpg" src="assets/trailer/831angler-trailer.mp4" aria-label="831Angler app trailer"></video>
+        <a class="btn-ocean" style="text-decoration:none;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-v0.11.0-test.apk">⬇ Download for Android</a>
+      </div>
+    `;
+  }
+
   function renderCurrentTab() {
     const vp = document.getElementById("tab-viewport");
     const isMap = state.tab === "map";
@@ -2229,6 +2244,7 @@
     if (state.tab === "home") renderHome(vp);
     else if (state.tab === "map") renderMap(vp);
     else if (state.tab === "crab") renderCrabRun(vp);
+    else if (state.tab === "trailer") renderTrailer(vp);
     else renderReports(vp);
   }
 
@@ -2242,10 +2258,12 @@
     }
     const cachedTel = loadJson("831_last_telemetry", null);
     state.telemetry = cachedTel ? { ...cachedTel, isLive: false, sourceLabel: "Cached Offline" } : buildFallbackTelemetry();
-    renderCurrentTab();
+    const openTrailer = window.location.hash === "#trailer"; // shareable link straight to the trailer
+    if (openTrailer) switchTab("trailer");
+    else renderCurrentTab();
 
     const forceWelcome = new URLSearchParams(window.location.search).get("welcome") === "1";
-    if (forceWelcome || !localStorage.getItem("831_welcome_seen")) {
+    if (forceWelcome || (!openTrailer && !localStorage.getItem("831_welcome_seen"))) {
       setTimeout(openWelcomeDemoModal, 250);
     }
 

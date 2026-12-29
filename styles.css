@@ -263,9 +263,9 @@ body.wide-mode .app-shell {
   background: rgba(255, 255, 255, 0.97);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  padding: 8px 10px 10px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  padding: 8px 8px 10px;
   flex-shrink: 0;
 }
 
@@ -291,6 +291,18 @@ body.wide-mode .app-shell {
 }
 
 .nav-btn span.ico { font-size: 17px; line-height: 1; }
+
+/* ==================== TRAILER TAB ==================== */
+.trailer-video {
+  display: block;
+  aspect-ratio: 9 / 16;
+  height: min(57vh, 600px);
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 20px;
+  background: var(--navy);
+  object-fit: contain;
+}
 
 /* ==================== CARDS, BADGES & PILLS ==================== */
 .card {

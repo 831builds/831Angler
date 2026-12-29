@@ -1,4 +1,4 @@
-const CACHE_NAME = "831angler-pwa-v23";
+const CACHE_NAME = "831angler-pwa-v24";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -31,8 +31,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache the large APK binary in the browser PWA cache
-  if (url.pathname.endsWith(".apk")) return;
+  // Never cache the large APK or trailer video in the browser PWA cache
+  if (/\.(apk|mp4)$/.test(url.pathname)) return;
 
   event.respondWith(
     fetch(req)
