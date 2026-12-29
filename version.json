@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "0.10.1",
+  "versionCode": 12,
+  "versionName": "0.11.0",
   "apkUrl": "https://831builds.github.io/831Angler/downloads/831Angler-test.apk",
-  "releaseNotes": "In-app auto-updater banner, animated steamy coffee Donate button, and Monterey/Moss Landing/Sunset locations."
+  "releaseNotes": "Best Spots, great-day alerts, what's biting reports, redrawn rigs, and CDFW rules checking."
 }

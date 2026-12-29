@@ -2043,12 +2043,12 @@
         </ul>
       </div>
 
-      <div class="info-box"><div class="lbl">Step 1 • Download the App</div><div class="val">Tap the blue <strong>Download Android App</strong> button below on your Android phone (32.8 MB).</div></div>
+      <div class="info-box"><div class="lbl">Step 1 • Download the App</div><div class="val">Tap the blue <strong>Download Android App</strong> button below on your Android phone (33.1 MB).</div></div>
       <div class="info-box"><div class="lbl">Step 2 • Open the Download</div><div class="val">Once it finishes, tap the downloaded app file in your browser's <strong>Downloads</strong> list or top notification bar.</div></div>
       <div class="info-box"><div class="lbl">Step 3 • Tap Install</div><div class="val">Approve the prompts above if your phone asks, then tap <strong>Install</strong> and you're ready to fish!</div></div>
 
       <div style="display:flex;gap:8px;margin-top:14px;">
-        <a id="m-start-dl" class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-v0.10.0-test.apk">⬇ Download Android App (32.8 MB)</a>
+        <a id="m-start-dl" class="btn-ocean" style="text-decoration:none;flex:1;text-align:center;" href="downloads/831Angler-test.apk" download="831Angler-v0.11.0-test.apk">⬇ Download Android App (33.1 MB)</a>
         <button id="m-done" class="btn-primary">Close</button>
       </div>
     `);
